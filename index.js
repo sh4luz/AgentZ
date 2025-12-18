@@ -217,15 +217,15 @@ function addToQueue(sock, from, isPriority, taskFunction) {
 // ============================================================
 async function startBot() {
     // 👇 වෙනස්කම 1: Session නම වෙනස් කළා (Bot රවට්ටන්න)
-    const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys_secure_v2');
+    const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys_secure_v3');
     
     console.log("🔄 Initializing WhatsApp Connection...");
 
     sock = makeWASocket({
         auth: state,
         logger: pino({ level: 'silent' }), 
-        browser: ["Agent Z", "Safari", "1.0.0"], // Browser නම පොඩ්ඩක් වෙනස් කළා
-        printQRInTerminal: true, // QR එක පේන්න දැම්මා
+        browser: ["Ubuntu", "Chrome", "20.0.04"], // Browser නම පොඩ්ඩක් වෙනස් කළා
+        printQRInTerminal: false, // QR එක පේන්න දැම්මා
         markOnlineOnConnect: false, 
         generateHighQualityLinkPreview: true,
         connectTimeoutMs: 60000,
@@ -295,14 +295,15 @@ async function startBot() {
 
     sock.ev.on('creds.update', saveCreds);
 
-    // Connection Updates (👇 මෙතන තමයි අනිත් වෙනස්කම)
+    // Connection Updates (මේ සම්පූර්ණ කොටස Replace කරන්න)
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect, qr } = update;
         
-        // QR එක Log එකේ පෙන්නන්න
+        // 👇 අලුත් QR Code සිස්ටම් එක (Warning එන්නේ නෑ)
         if(qr) {
-            console.log("👇 QR CODE එක පහළින් Scan කරන්න 👇");
+            console.log("\n👇 SCAN THIS QR CODE NOW 👇\n");
             qrcode.generate(qr, { small: true });
+            console.log("=================================\n");
         }
         
         if(connection === 'close') {
@@ -311,7 +312,7 @@ async function startBot() {
             
             const shouldReconnect = reason !== DisconnectReason.loggedOut;
             if(shouldReconnect) {
-                // 👇 වෙනස්කම 2: තත්පර 20ක් ඉවසනවා (405 Error නවත්තන්න)
+                // 👇 තත්පර 20ක් ඉවසන කෑල්ල (Anti-405)
                 console.log("⏳ Waiting 20 seconds before reconnecting (Anti-405)...");
                 setTimeout(startBot, 20000);
             } else {
@@ -322,13 +323,11 @@ async function startBot() {
             Logger.log('✅ Bot Connected!');
             sendAdminCode();
             
-            // Birthday Check on Startup
+            // Birthday සහ Health Check (ඔයාගේ පරණ කෝඩ් එකමයි)
             if (SETTINGS.birthday) {
                 Logger.log("🎂 Checking Birthdays...");
                 setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
             }
-            
-            // Server Health Check
             healthCheck.checkServers(sock);
             aiAssistant.reloadKnowledge();
         }
