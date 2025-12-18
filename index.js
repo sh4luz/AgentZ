@@ -1,10 +1,10 @@
-// --- FORCE CLEAN SESSION (DELETE THIS LATER) ---
-const fs = require('fs-extra');
-if (fs.existsSync('./auth_info_baileys')) {
+// --- FORCE CLEAN SESSION (CORRECTED) ---
+const fsClean = require('fs-extra');
+if (fsClean.existsSync('./auth_info_baileys')) {
     console.log("🗑️ Deleting old corrupted session...");
-    fs.removeSync('./auth_info_baileys');
+    fsClean.removeSync('./auth_info_baileys');
 }
-// -----------------------------------------------
+// ---------------------------------------
 
 const { 
     makeWASocket, 
