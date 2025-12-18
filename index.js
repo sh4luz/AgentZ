@@ -224,24 +224,31 @@ async function startBot() {
     sock = makeWASocket({
         auth: state,
         logger: pino({ level: 'silent' }), 
-        browser: ["Ubuntu", "Chrome", "20.0.04"], // Browser නම පොඩ්ඩක් වෙනස් කළා
-        printQRInTerminal: false, // QR එක පේන්න දැම්මා
-        markOnlineOnConnect: false, 
+        browser: ["Chrome (Linux)", "", ""], // Pairing වලට මේක අනිවාර්යයි
+        printQRInTerminal: false, // QR එපා
+        markOnlineOnConnect: true, 
         generateHighQualityLinkPreview: true,
         connectTimeoutMs: 60000,
-        keepAliveIntervalMs: 10000,
-        syncFullHistory: false 
+        retryRequestDelayMs: 5000, 
     });
 
-    // 🔥 GHOST MODE PROXY (ඔයාගේ පරණ කෝඩ් එක)
-    const silentSock = new Proxy(sock, {
-        get: function(target, prop) {
-            if (prop === 'sendPresenceUpdate' || prop === 'readMessages' || prop === 'sendReadReceipt') {
-                return async () => { }; 
+    // 👇 2. මෙන්න Pairing Code එක ගන්න කෑල්ල (මේක අලුතෙන් එකතු වෙන්නේ)
+    if (!sock.authState.creds.registered) {
+        // ⚠️⚠️⚠️ මෙතනට ඔයාගේ නම්බර් එක දාන්න (උදා: "94771234567") ⚠️⚠️⚠️
+        const phoneNumber = "94761358233"; 
+
+        setTimeout(async () => {
+            try {
+                let code = await sock.requestPairingCode(phoneNumber);
+                code = code?.match(/.{1,4}/g)?.join("-") || code;
+                console.log("\n==================================================");
+                console.log("🔐 YOUR PAIRING CODE:  " + code);
+                console.log("==================================================\n");
+            } catch (err) {
+                console.log("❌ Pairing Code Error: ", err);
             }
-            return target[prop];
-        }
-    });
+        }, 3000);
+    }
 
     // Hook for logging sent messages (ඔයාගේ පරණ කෝඩ් එක)
     const originalSendMessage = sock.sendMessage;
@@ -254,6 +261,17 @@ async function startBot() {
         } catch (e) {}
         return await originalSendMessage.call(sock, jid, content, options);
     };
+     
+    // 3. Ghost Mode Proxy (ඔයාගේ පරණ කෝඩ් එක)
+
+    const silentSock = new Proxy(sock, {
+        get: function(target, prop) {
+            if (prop === 'sendPresenceUpdate' || prop === 'readMessages' || prop === 'sendReadReceipt') {
+                return async () => { }; 
+            }
+            return target[prop];
+        }
+    });
 
     // ============================================================
     // 🖥️ DASHBOARD MENU GENERATOR (ඔයාගේ පරණ කෝඩ් එක)
