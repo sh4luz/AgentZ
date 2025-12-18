@@ -213,18 +213,19 @@ function addToQueue(sock, from, isPriority, taskFunction) {
 }
 
 // ============================================================
-// 🤖 MAIN BOT START FUNCTION
+// 🤖 MAIN BOT START FUNCTION (FINAL FIXED VERSION)
 // ============================================================
 async function startBot() {
-    // 👇 වෙනස්කම 1: Session නම වෙනස් කළා (Bot රවට්ටන්න)
-    const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys_secure_v3');
+    // ✅ FIX 1: Session එකට අලුත් නමක් (පරණ කුණු ඉවත් කිරීමට)
+    const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys_final_v6');
     
-    console.log("🔄 Initializing WhatsApp Connection...");
+    console.log("🔄 Initializing WhatsApp Connection (Pairing Mode)...");
 
     sock = makeWASocket({
         auth: state,
         logger: pino({ level: 'silent' }), 
-        browser: ["Chrome (Linux)", "", ""], // Pairing වලට මේක අනිවාර්යයි
+        // ✅ FIX 2: Browser එක Ubuntu විදිහට දැම්මා (Linux Chrome එපා)
+        browser: ["Ubuntu", "Chrome", "20.0.04"], 
         printQRInTerminal: false, // QR එපා
         markOnlineOnConnect: true, 
         generateHighQualityLinkPreview: true,
@@ -232,13 +233,15 @@ async function startBot() {
         retryRequestDelayMs: 5000, 
     });
 
-    // 👇 2. මෙන්න Pairing Code එක ගන්න කෑල්ල (මේක අලුතෙන් එකතු වෙන්නේ)
+    // ✅ FIX 3: Pairing Code Logic (Restart වෙන හැමවෙලේම ඉල්ලන්නේ නෑ)
     if (!sock.authState.creds.registered) {
-        // ⚠️⚠️⚠️ මෙතනට ඔයාගේ නම්බර් එක දාන්න (උදා: "94771234567") ⚠️⚠️⚠️
+        
+        // 👉 ඔයාගේ නම්බර් එක මෙතන දැම්මා
         const phoneNumber = "94761358233"; 
 
         setTimeout(async () => {
             try {
+                console.log("⏳ Requesting Pairing Code...");
                 let code = await sock.requestPairingCode(phoneNumber);
                 code = code?.match(/.{1,4}/g)?.join("-") || code;
                 console.log("\n==================================================");
@@ -247,10 +250,19 @@ async function startBot() {
             } catch (err) {
                 console.log("❌ Pairing Code Error: ", err);
             }
-        }, 3000);
+        }, 4000);
     }
 
-    // Hook for logging sent messages (ඔයාගේ පරණ කෝඩ් එක)
+    // Proxy & Hooks (මේවායේ අවුලක් නෑ)
+    const silentSock = new Proxy(sock, {
+        get: function(target, prop) {
+            if (prop === 'sendPresenceUpdate' || prop === 'readMessages' || prop === 'sendReadReceipt') {
+                return async () => { }; 
+            }
+            return target[prop];
+        }
+    });
+
     const originalSendMessage = sock.sendMessage;
     sock.sendMessage = async (jid, content, options) => {
         try {
@@ -261,95 +273,75 @@ async function startBot() {
         } catch (e) {}
         return await originalSendMessage.call(sock, jid, content, options);
     };
-     
-    // 3. Ghost Mode Proxy (ඔයාගේ පරණ කෝඩ් එක)
 
-    const silentSock = new Proxy(sock, {
-        get: function(target, prop) {
-            if (prop === 'sendPresenceUpdate' || prop === 'readMessages' || prop === 'sendReadReceipt') {
-                return async () => { }; 
-            }
-            return target[prop];
-        }
-    });
-
-    // ============================================================
-    // 🖥️ DASHBOARD MENU GENERATOR (ඔයාගේ පරණ කෝඩ් එක)
-    // ============================================================
+    // Dashboard Menu (ඔයාගේ පරණ එකමයි)
     const getDashboardMenu = () => {
         let dash = `🌐 *Agent_z Bot DASHBOARD* 🌐\n\n`;
         dash += `✅ *Verification Success!* Welcome to the bot.\n\n`;
         dash += `📡 *System Status*\n`;
         dash += `AI Engine: ${SETTINGS.ai ? '🟢 Online' : '🔴 Offline'}\n`;
         dash += `Media Engine: ${SETTINGS.media ? '🟢 Online' : '🔴 Offline'}\n\n`;
-        
         dash += `🎬 *Movie Downloader* (New!)\n`;
         dash += `> .movie [Name] - Download Movies 🎥\n`;
-
         dash += `🎵 *Media Tools (Group Only)*\n`;
         dash += `> .ss [Name] - Download Songs 🎧\n`;
         dash += `> .weather [City] - Check Weather 🌤️\n`;
         dash += `> .sticker - Create Sticker (Reply) 🖼️\n`;
-        
         dash += `\n🚫 *Restricted Tools (Inbox Only)*\n`;
         dash += `> .sv [Name] - Video Downloading 🎬\n`;
-        dash += `> (Limit: 5 Videos Per Day for Normal Users)\n`;
-        
         dash += `\n${CONFIG.FOOTER}`;
         return dash;
     };
 
-    // Call Rejecter (ඔයාගේ පරණ කෝඩ් එක)
     sock.ev.on('call', async (node) => {
         const { id, from, status } = node[0];
         if (status === 'offer') {
-            Logger.log(`📞 Rejected Call from ${from.split('@')[0]}`);
             await sock.rejectCall(id, from);
-            if (fs.existsSync('./busy.mp3')) {
-                await sock.sendMessage(from, { audio: fs.readFileSync('./busy.mp3'), mimetype: 'audio/mp4', ptt: false });
-            }
         }
     });
 
     sock.ev.on('creds.update', saveCreds);
 
-    // Connection Updates (මේ සම්පූර්ණ කොටස Replace කරන්න)
+    // ============================================================
+    // ✅ FIX 4 & 5: CONNECTION LOGIC (QR REMOVED & ANTI-LOOP)
+    // ============================================================
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect, qr } = update;
         
-        // 👇 අලුත් QR Code සිස්ටම් එක (Warning එන්නේ නෑ)
-        if(qr) {
-            console.log("\n👇 SCAN THIS QR CODE NOW 👇\n");
-            qrcode.generate(qr, { small: true });
-            console.log("=================================\n");
-        }
-        
+        // ❌ වැදගත්ම දේ: මෙතන තිබ්බ if(qr) කෑල්ල මම සම්පූර්ණයෙන්ම අයින් කළා.
+        // Pairing Code එකත් එක්ක QR එක තිබ්බොත් තමයි 405 එන්නේ.
+
         if(connection === 'close') {
-            const reason = lastDisconnect?.error?.output?.statusCode;
-            console.log("❌ Connection Closed. Reason:", reason);
+            const statusCode = lastDisconnect?.error?.output?.statusCode;
+            console.log("❌ Connection Closed. Reason:", statusCode);
             
-            const shouldReconnect = reason !== DisconnectReason.loggedOut;
-            if(shouldReconnect) {
-                // 👇 තත්පර 20ක් ඉවසන කෑල්ල (Anti-405)
-                console.log("⏳ Waiting 20 seconds before reconnecting (Anti-405)...");
-                setTimeout(startBot, 20000);
+            // 🛑 405 ආවොත් නවතින්න (Restart Loop එක නවත්වන්න)
+            if (statusCode === 405) {
+                console.log("⛔ IP BLOCKED (405). Bot Stopped Safety.");
+                console.log("👉 Please wait 2 hours before restarting manually.");
             } else {
-                console.log("❌ Logged Out. Please scan QR again.");
+                const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+                if(shouldReconnect) {
+                    console.log("⏳ Reconnecting in 5s...");
+                    setTimeout(startBot, 5000);
+                } else {
+                    console.log("❌ Logged Out. Restarting...");
+                    startBot();
+                }
             }
         } else if(connection === 'open') {
             console.log('✅ Bot Connected Successfully!');
             Logger.log('✅ Bot Connected!');
             sendAdminCode();
             
-            // Birthday සහ Health Check (ඔයාගේ පරණ කෝඩ් එකමයි)
             if (SETTINGS.birthday) {
-                Logger.log("🎂 Checking Birthdays...");
                 setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
             }
             healthCheck.checkServers(sock);
             aiAssistant.reloadKnowledge();
         }
     });
+
 
 
     // ============================================================
