@@ -1,11 +1,3 @@
-// --- FORCE CLEAN SESSION (CORRECTED) ---
-const fsClean = require('fs-extra');
-if (fsClean.existsSync('./auth_info_baileys')) {
-    console.log("🗑️ Deleting old corrupted session...");
-    fsClean.removeSync('./auth_info_baileys');
-}
-// ---------------------------------------
-
 const { 
     makeWASocket, 
     useMultiFileAuthState, 
@@ -224,15 +216,16 @@ function addToQueue(sock, from, isPriority, taskFunction) {
 // 🤖 MAIN BOT START FUNCTION
 // ============================================================
 async function startBot() {
-    const { state, saveCreds } = await useMultiFileAuthState(CONFIG.FILES.authFolder);
+    // 👇 වෙනස්කම 1: Session නම වෙනස් කළා (Bot රවට්ටන්න)
+    const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys_secure_v2');
     
     console.log("🔄 Initializing WhatsApp Connection...");
 
     sock = makeWASocket({
         auth: state,
         logger: pino({ level: 'silent' }), 
-        browser: ["Ubuntu", "Chrome", "20.0.04"], 
-        printQRInTerminal: false,
+        browser: ["Agent Z", "Safari", "1.0.0"], // Browser නම පොඩ්ඩක් වෙනස් කළා
+        printQRInTerminal: true, // QR එක පේන්න දැම්මා
         markOnlineOnConnect: false, 
         generateHighQualityLinkPreview: true,
         connectTimeoutMs: 60000,
@@ -240,7 +233,7 @@ async function startBot() {
         syncFullHistory: false 
     });
 
-    // 🔥 GHOST MODE PROXY
+    // 🔥 GHOST MODE PROXY (ඔයාගේ පරණ කෝඩ් එක)
     const silentSock = new Proxy(sock, {
         get: function(target, prop) {
             if (prop === 'sendPresenceUpdate' || prop === 'readMessages' || prop === 'sendReadReceipt') {
@@ -250,7 +243,7 @@ async function startBot() {
         }
     });
 
-    // Hook for logging sent messages
+    // Hook for logging sent messages (ඔයාගේ පරණ කෝඩ් එක)
     const originalSendMessage = sock.sendMessage;
     sock.sendMessage = async (jid, content, options) => {
         try {
@@ -263,7 +256,7 @@ async function startBot() {
     };
 
     // ============================================================
-    // 🖥️ DASHBOARD MENU GENERATOR
+    // 🖥️ DASHBOARD MENU GENERATOR (ඔයාගේ පරණ කෝඩ් එක)
     // ============================================================
     const getDashboardMenu = () => {
         let dash = `🌐 *Agent_z Bot DASHBOARD* 🌐\n\n`;
@@ -288,7 +281,7 @@ async function startBot() {
         return dash;
     };
 
-    // Call Rejecter
+    // Call Rejecter (ඔයාගේ පරණ කෝඩ් එක)
     sock.ev.on('call', async (node) => {
         const { id, from, status } = node[0];
         if (status === 'offer') {
@@ -302,10 +295,15 @@ async function startBot() {
 
     sock.ev.on('creds.update', saveCreds);
 
-    // Connection Updates
+    // Connection Updates (👇 මෙතන තමයි අනිත් වෙනස්කම)
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect, qr } = update;
-        if(qr) qrcode.generate(qr, { small: true });
+        
+        // QR එක Log එකේ පෙන්නන්න
+        if(qr) {
+            console.log("👇 QR CODE එක පහළින් Scan කරන්න 👇");
+            qrcode.generate(qr, { small: true });
+        }
         
         if(connection === 'close') {
             const reason = lastDisconnect?.error?.output?.statusCode;
@@ -313,8 +311,9 @@ async function startBot() {
             
             const shouldReconnect = reason !== DisconnectReason.loggedOut;
             if(shouldReconnect) {
-                console.log("⚠️ Reconnecting in 5 seconds...");
-                setTimeout(startBot, 5000);
+                // 👇 වෙනස්කම 2: තත්පර 20ක් ඉවසනවා (405 Error නවත්තන්න)
+                console.log("⏳ Waiting 20 seconds before reconnecting (Anti-405)...");
+                setTimeout(startBot, 20000);
             } else {
                 console.log("❌ Logged Out. Please scan QR again.");
             }
@@ -334,6 +333,7 @@ async function startBot() {
             aiAssistant.reloadKnowledge();
         }
     });
+
 
     // ============================================================
     // 👋 GROUP PARTICIPANTS UPDATE (Welcome/Bye)
