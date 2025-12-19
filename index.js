@@ -371,8 +371,8 @@ async function startBot() {
         }
     });
     // ============================================================
-    // 👋 GROUP PARTICIPANTS UPDATE (Welcome/Bye)
-    // ============================================================
+// 👋 GROUP PARTICIPANTS UPDATE (Welcome/Bye)
+// ============================================================
     sock.ev.on('group-participants.update', async (update) => {
         if (!SETTINGS.g_welcome) return;
 
@@ -383,9 +383,9 @@ async function startBot() {
         }
     });
 
-    // ============================================================
-    // 📩 MESSAGE HANDLER (The Core)
-    // ============================================================
+// ============================================================
+// 📩 MESSAGE HANDLER (The Core)
+// ============================================================
     sock.ev.on('messages.upsert', async m => {
         const msg = m.messages[0];
         if (!msg.message) return;
@@ -394,6 +394,18 @@ async function startBot() {
         if (msg.key.remoteJid.includes("@newsletter")) return;
 
         const from = msg.key.remoteJid;
+
+        // ✅ මම මේ කොටස උඩට ගත්තා (නැත්නම් isOwner Error එනවා)
+        const senderJid = msg.key.participant || from;
+        const senderNum = cleanNum(senderJid.split('@')[0]);
+        
+        // Owner / VIP Checks
+        const ownerNumbers = [cleanNum(CONFIG.OWNER_NUMBER), cleanNum(CONFIG.OWNER_PHONE)];
+        const isOwner = ownerNumbers.includes(senderNum);
+        
+        const vipNumbers = Array.isArray(CONFIG.VIP_USER_PHONE) ? CONFIG.VIP_USER_PHONE : [CONFIG.VIP_USER_PHONE];
+        const isVip = vipNumbers.map(v => cleanNum(v)).includes(senderNum);
+
 
         if (from.endsWith('@g.us')) {
             const msgTime = msg.messageTimestamp;
@@ -404,16 +416,18 @@ async function startBot() {
                 return; 
             }
         }
+
         // --- Inbox Auto React ---
-// ගෘප් නොවන (Inbox) සහ Owner නොවන මැසේජ් වලට විතරක් රිඇට් කරයි
-if (!from.endsWith('@g.us') && !isOwner) {
-    await sock.sendMessage(from, { 
-        react: { 
-            text: "🌐", // ඔයාට ඕන Emoji එකක් මෙතනට දාන්න
-            key: msg.key 
-        } 
-    });
-}
+        // ගෘප් නොවන (Inbox) සහ Owner නොවන මැසේජ් වලට විතරක් රිඇට් කරයි
+        // (දැන් isOwner උඩින් හැදුන නිසා මේකෙ අවුලක් යන්නෙ නෑ)
+        if (!from.endsWith('@g.us') && !isOwner) {
+            await sock.sendMessage(from, { 
+                react: { 
+                    text: "🌐", // ඔයාට ඕන Emoji එකක් මෙතනට දාන්න
+                    key: msg.key 
+                } 
+            });
+        }
 
         // Message Deduplication
         if (PROCESSED_MSGS.has(msg.key.id)) return;
@@ -426,16 +440,6 @@ if (!from.endsWith('@g.us') && !isOwner) {
 
         if (msg.key.fromMe) return; 
         if (text.includes("🔐 CODE:")) return;
-
-        const senderJid = msg.key.participant || from;
-        const senderNum = cleanNum(senderJid.split('@')[0]);
-        
-        // Owner / VIP Checks
-        const ownerNumbers = [cleanNum(CONFIG.OWNER_NUMBER), cleanNum(CONFIG.OWNER_PHONE)];
-        const isOwner = ownerNumbers.includes(senderNum);
-        
-        const vipNumbers = Array.isArray(CONFIG.VIP_USER_PHONE) ? CONFIG.VIP_USER_PHONE : [CONFIG.VIP_USER_PHONE];
-        const isVip = vipNumbers.map(v => cleanNum(v)).includes(senderNum);
 
         Logger.log(`📩 [${senderNum} @ ${from.endsWith('@g.us') ? 'Group' : 'DM'}]: ${text}`);
 
