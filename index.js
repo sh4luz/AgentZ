@@ -2,17 +2,16 @@ const {
     default: makeWASocket, 
     useMultiFileAuthState, 
     DisconnectReason, 
-    fetchLatestBaileysVersion, 
-    makeCacheableSignalKeyStore, 
-    proto 
+    downloadMediaMessage,
+    fetchLatestBaileysVersion
 } = require('@whiskeysockets/baileys');
 
 const pino = require('pino');
 const fs = require('fs');
-const cron = require('node-cron');      // Schedule වැඩ වලට
-const Tesseract = require('tesseract.js'); // Image to Text වැඩ වලට
-const mongoose = require('mongoose');   // Database එකට (අලුතෙන් දැම්මා)
-const { useMongoDBAuthState } = require('./mongoAuth'); // අපි අර අලුතෙන් හදපු ෆයිල් එක
+const cron = require('node-cron');
+const Tesseract = require('tesseract.js'); 
+const mongoose = require('mongoose'); // ✅ Koyeb සඳහා අලුතෙන් දැම්මා
+const { useMongoDBAuthState } = require('./mongoAuth'); // ✅ MongoDB Session Logic
 
 // ============================================================
 // 📂 IMPORTS & MODULES
@@ -221,12 +220,13 @@ function addToQueue(sock, from, isPriority, taskFunction) {
 // ============================================================
 async function startBot() {
     
-    // 1. Database Connection (Koyeb Env එකෙන් ගන්නවා)
+    // 1. Database Connection (Koyeb Env Variable or Hardcoded)
+    // අපි කලින් upload.js එකේ පාවිච්චි කළ Link එක මෙතනට Auto එන විදිහට හදමු Koyeb Settings වලින්.
     const MONGO_URI = process.env.MONGO_URI; 
 
     if (mongoose.connection.readyState !== 1) {
         if (!MONGO_URI) {
-            console.log("❌ Error: MONGO_URI is missing in Koyeb Secrets!");
+            console.log("⚠️ NO MONGO_URI FOUND! Please set it in Koyeb Settings.");
         } else {
             try {
                 await mongoose.connect(MONGO_URI);
@@ -236,58 +236,45 @@ async function startBot() {
             }
         }
     }
-
     // 2. Session එක MongoDB හරහා ගැනීම 
-    const { state, saveCreds } = await useMongoDBAuthState('auth_info_baileys_final_v7');
+    // 2. Session Management (MongoDB)
+    // ✅ මෙන්න මෙතන තමයි අපි අර Upload කළ නම දෙන්නේ: 'auth_info_baileys'
+    // Koyeb එකෙන් නම ගන්නවා, නැත්නම් අපි Upload කරපු නම (auth_info_baileys) ගන්නවා
+const sessionName = process.env.SESSION_ID || 'auth_info_baileys';
+const { state, saveCreds } = await useMongoDBAuthState(sessionName);
     
-    console.log("🔄 Initializing WhatsApp Connection (MongoDB + Pairing)...");
+    console.log(`🔄 Initializing WhatsApp Connection (Session: ${sessionName})...`);
+
+    // 3. Version Fetching
+    const { version } = await fetchLatestBaileysVersion();
 
     sock = makeWASocket({
+        version,
         auth: state,
         logger: pino({ level: 'silent' }), 
-        browser: ["Ubuntu", "Chrome", "20.0.04"], // ✅ Linux Fix
-        printQRInTerminal: false, 
+        browser: ["Ubuntu", "Chrome", "20.0.04"], // ✅ Linux Fix for 405 Error
+        printQRInTerminal: false,
         markOnlineOnConnect: true, 
         generateHighQualityLinkPreview: true,
         connectTimeoutMs: 60000,
-        retryRequestDelayMs: 5000, 
+        retryRequestDelayMs: 5000,
+        syncFullHistory: false 
     });
 
-    // 3. Pairing Code Logic (ඔයාගේ නම්බර් එක දැම්මා)
-    if (!sock.authState.creds.registered) {
-        const phoneNumber = "94761358233"; // ✅ ඔයාගේ නම්බර් එක
-
-        setTimeout(async () => {
-            try {
-                console.log("⏳ Requesting Pairing Code...");
-                let code = await sock.requestPairingCode(phoneNumber);
-                code = code?.match(/.{1,4}/g)?.join("-") || code;
-                console.log("\n==================================================");
-                console.log("🔐 YOUR PAIRING CODE:  " + code);
-                console.log("==================================================\n");
-            } catch (err) {
-                console.log("❌ Pairing Code Error: ", err);
-            }
-        }, 4000);
-    }
-
-    // Proxy (පරණ විදිහටම)
+    // Proxy (Anti-Ban)
     const silentSock = new Proxy(sock, {
         get: function(target, prop) {
-            if (prop === 'sendPresenceUpdate' || prop === 'readMessages' || prop === 'sendReadReceipt') {
-                return async () => { }; 
-            }
+            if (prop === 'sendPresenceUpdate' || prop === 'readMessages' || prop === 'sendReadReceipt') return async () => { }; 
             return target[prop];
         }
     });
 
-    // Message Logger (පරණ විදිහටම)
+    // Message Logger
     const originalSendMessage = sock.sendMessage;
     sock.sendMessage = async (jid, content, options) => {
         try {
             let logText = content.text || "[Media Message]";
             if (!logText.includes("🔐")) {
-                // Logger එක නැත්නම් console.log පාවිච්චි කරන්න
                 console.log(`📤 BOT REPLY to ${jid.split('@')[0]}: ${logText.substring(0, 60)}`);
             }
         } catch (e) {}
@@ -316,18 +303,32 @@ async function startBot() {
         dash += `\n${CONFIG.FOOTER}`;
         return dash;
     };
-
+    
+    // ============================================================
+    // 📞 ANTI-CALL SYSTEM (Call Rejecter)
+    // ============================================================
     sock.ev.on('call', async (node) => {
         const { id, from, status } = node[0];
         if (status === 'offer') {
+            console.log(`📞 Rejected Call from ${from.split('@')[0]}`);
             await sock.rejectCall(id, from);
+            
+            // Busy මැසේජ් එකක් යවනවා (Audio එකක් තියෙනවා නම්)
+            if (fs.existsSync('./busy.mp3')) {
+                await sock.sendMessage(from, { 
+                    audio: fs.readFileSync('./busy.mp3'), 
+                    mimetype: 'audio/mp4', 
+                    ptt: false 
+                });
+            } else {
+               await sock.sendMessage(from, { text: "⚠️ *Calls are not allowed!* Please text me. \n calls-94740798222" });
+            }
         }
     });
-
-    // Save Session (MongoDB)
+    
     sock.ev.on('creds.update', saveCreds);
 
-    // 4. Connection Logic (405 Fix)
+// 4. Connection Handler (Fixed)
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect } = update;
         
@@ -335,9 +336,9 @@ async function startBot() {
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             console.log("❌ Connection Closed. Reason:", statusCode);
             
-            // 🛑 405 ආවොත් නවතින්න
+            // ✅ 405 ආවොත් කෙලින්ම Restart වෙනවා (Koyeb Fix)
             if (statusCode === 405) {
-                console.log("⛔ IP BLOCKED (405). Process Exiting...");
+                console.log("⛔ IP BLOCKED (405). Process Exiting for Restart...");
                 process.exit(0); 
             } else {
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
@@ -345,25 +346,19 @@ async function startBot() {
                     console.log("⏳ Reconnecting in 5s...");
                     setTimeout(startBot, 5000);
                 } else {
-                    console.log("❌ Logged Out. Restarting...");
-                    startBot();
+                    console.log("❌ Logged Out. Please Re-Upload Session.");
+                    process.exit(1);
                 }
             }
         } else if(connection === 'open') {
             console.log('✅ Bot Connected Successfully!');
-            sendAdminCode(); // මේ ෆන්ෂන් එක යට කොහේ හරි ඇති කියලා හිතනවා
+            sendAdminCode();
             
-            if (typeof SETTINGS !== 'undefined' && SETTINGS.birthday && typeof birthdayBot !== 'undefined') {
-                setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
-            }
-            if (SETTINGS.birthday) {
-                setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
-            }
+            if (SETTINGS.birthday) setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
             healthCheck.checkServers(sock);
             aiAssistant.reloadKnowledge();
         }
     });
-
     // ============================================================
     // 👋 GROUP PARTICIPANTS UPDATE (Welcome/Bye)
     // ============================================================
@@ -976,4 +971,5 @@ server.listen(port, () => {
 });
 
 // --------------------
+
 
