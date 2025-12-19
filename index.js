@@ -237,8 +237,8 @@ async function startBot() {
         }
     }
 
-    // 2. Session එක MongoDB හරහා ගැනීම (v6)
-    const { state, saveCreds } = await useMongoDBAuthState('auth_info_baileys_final_v6');
+    // 2. Session එක MongoDB හරහා ගැනීම 
+    const { state, saveCreds } = await useMongoDBAuthState('auth_info_baileys_final_v7');
     
     console.log("🔄 Initializing WhatsApp Connection (MongoDB + Pairing)...");
 
@@ -976,3 +976,4 @@ server.listen(port, () => {
 });
 
 // --------------------
+
