@@ -16,6 +16,7 @@ function log(message) {
     logHistory.push(logLine);
     if (logHistory.length > MAX_LOGS) logHistory.shift();
 }
+//සාලු
 
 function getLogs() {
     return logHistory.join('\n');
