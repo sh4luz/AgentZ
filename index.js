@@ -220,28 +220,42 @@ function addToQueue(sock, from, isPriority, taskFunction) {
 // 🤖 MAIN BOT START FUNCTION (FINAL FIXED VERSION)
 // ============================================================
 async function startBot() {
-    // ✅ FIX 1: Session එකට අලුත් නමක් (පරණ කුණු ඉවත් කිරීමට)
-    const { state, saveCreds } = await useMultiFileAuthState('auth_info_baileys_final_v6');
     
-    console.log("🔄 Initializing WhatsApp Connection (Pairing Mode)...");
+    // 1. Database Connection (Koyeb Env එකෙන් ගන්නවා)
+    const MONGO_URI = process.env.MONGO_URI; 
+
+    if (mongoose.connection.readyState !== 1) {
+        if (!MONGO_URI) {
+            console.log("❌ Error: MONGO_URI is missing in Koyeb Secrets!");
+        } else {
+            try {
+                await mongoose.connect(MONGO_URI);
+                console.log("🛢️ Connected to MongoDB Successfully!");
+            } catch (err) {
+                console.error("❌ MongoDB Connect Error:", err);
+            }
+        }
+    }
+
+    // 2. Session එක MongoDB හරහා ගැනීම (v6)
+    const { state, saveCreds } = await useMongoDBAuthState('auth_info_baileys_final_v6');
+    
+    console.log("🔄 Initializing WhatsApp Connection (MongoDB + Pairing)...");
 
     sock = makeWASocket({
         auth: state,
         logger: pino({ level: 'silent' }), 
-        // ✅ FIX 2: Browser එක Ubuntu විදිහට දැම්මා (Linux Chrome එපා)
-        browser: ["Ubuntu", "Chrome", "20.0.04"], 
-        printQRInTerminal: false, // QR එපා
+        browser: ["Ubuntu", "Chrome", "20.0.04"], // ✅ Linux Fix
+        printQRInTerminal: false, 
         markOnlineOnConnect: true, 
         generateHighQualityLinkPreview: true,
         connectTimeoutMs: 60000,
         retryRequestDelayMs: 5000, 
     });
 
-    // ✅ FIX 3: Pairing Code Logic (Restart වෙන හැමවෙලේම ඉල්ලන්නේ නෑ)
+    // 3. Pairing Code Logic (ඔයාගේ නම්බර් එක දැම්මා)
     if (!sock.authState.creds.registered) {
-        
-        // 👉 ඔයාගේ නම්බර් එක මෙතන දැම්මා
-        const phoneNumber = "94761358233"; 
+        const phoneNumber = "94761358233"; // ✅ ඔයාගේ නම්බර් එක
 
         setTimeout(async () => {
             try {
@@ -257,7 +271,7 @@ async function startBot() {
         }, 4000);
     }
 
-    // Proxy & Hooks (මේවායේ අවුලක් නෑ)
+    // Proxy (පරණ විදිහටම)
     const silentSock = new Proxy(sock, {
         get: function(target, prop) {
             if (prop === 'sendPresenceUpdate' || prop === 'readMessages' || prop === 'sendReadReceipt') {
@@ -267,30 +281,36 @@ async function startBot() {
         }
     });
 
+    // Message Logger (පරණ විදිහටම)
     const originalSendMessage = sock.sendMessage;
     sock.sendMessage = async (jid, content, options) => {
         try {
             let logText = content.text || "[Media Message]";
             if (!logText.includes("🔐")) {
-                Logger.log(`📤 BOT REPLY to ${jid.split('@')[0]}: ${logText.substring(0, 60)}`);
+                // Logger එක නැත්නම් console.log පාවිච්චි කරන්න
+                console.log(`📤 BOT REPLY to ${jid.split('@')[0]}: ${logText.substring(0, 60)}`);
             }
         } catch (e) {}
         return await originalSendMessage.call(sock, jid, content, options);
     };
 
-    // Dashboard Menu (ඔයාගේ පරණ එකමයි)
+    // ✅ FULL DASHBOARD MENU (ඔයාගේ පරණ එකමයි)
     const getDashboardMenu = () => {
         let dash = `🌐 *Agent_z Bot DASHBOARD* 🌐\n\n`;
         dash += `✅ *Verification Success!* Welcome to the bot.\n\n`;
         dash += `📡 *System Status*\n`;
         dash += `AI Engine: ${SETTINGS.ai ? '🟢 Online' : '🔴 Offline'}\n`;
-        dash += `Media Engine: ${SETTINGS.media ? '🟢 Online' : '🔴 Offline'}\n\n`;
+        dash += `Media Engine: ${SETTINGS.media ? '🟢 Online' : '🔴 Offline'}\n`;
+        dash += `💾 Session: MongoDB Secured 🟢\n\n`;
+        
         dash += `🎬 *Movie Downloader* (New!)\n`;
         dash += `> .movie [Name] - Download Movies 🎥\n`;
+
         dash += `🎵 *Media Tools (Group Only)*\n`;
         dash += `> .ss [Name] - Download Songs 🎧\n`;
         dash += `> .weather [City] - Check Weather 🌤️\n`;
         dash += `> .sticker - Create Sticker (Reply) 🖼️\n`;
+        
         dash += `\n🚫 *Restricted Tools (Inbox Only)*\n`;
         dash += `> .sv [Name] - Video Downloading 🎬\n`;
         dash += `\n${CONFIG.FOOTER}`;
@@ -304,25 +324,21 @@ async function startBot() {
         }
     });
 
+    // Save Session (MongoDB)
     sock.ev.on('creds.update', saveCreds);
 
-    // ============================================================
-    // ✅ FIX 4 & 5: CONNECTION LOGIC (QR REMOVED & ANTI-LOOP)
-    // ============================================================
+    // 4. Connection Logic (405 Fix)
     sock.ev.on('connection.update', (update) => {
-        const { connection, lastDisconnect, qr } = update;
+        const { connection, lastDisconnect } = update;
         
-        // ❌ වැදගත්ම දේ: මෙතන තිබ්බ if(qr) කෑල්ල මම සම්පූර්ණයෙන්ම අයින් කළා.
-        // Pairing Code එකත් එක්ක QR එක තිබ්බොත් තමයි 405 එන්නේ.
-
         if(connection === 'close') {
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             console.log("❌ Connection Closed. Reason:", statusCode);
             
-            // 🛑 405 ආවොත් නවතින්න (Restart Loop එක නවත්වන්න)
+            // 🛑 405 ආවොත් නවතින්න
             if (statusCode === 405) {
-                console.log("⛔ IP BLOCKED (405). Bot Stopped Safety.");
-                console.log("👉 Please wait 2 hours before restarting manually.");
+                console.log("⛔ IP BLOCKED (405). Process Exiting...");
+                process.exit(0); 
             } else {
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
                 if(shouldReconnect) {
@@ -335,9 +351,11 @@ async function startBot() {
             }
         } else if(connection === 'open') {
             console.log('✅ Bot Connected Successfully!');
-            Logger.log('✅ Bot Connected!');
-            sendAdminCode();
+            sendAdminCode(); // මේ ෆන්ෂන් එක යට කොහේ හරි ඇති කියලා හිතනවා
             
+            if (typeof SETTINGS !== 'undefined' && SETTINGS.birthday && typeof birthdayBot !== 'undefined') {
+                setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
+            }
             if (SETTINGS.birthday) {
                 setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
             }
@@ -345,8 +363,6 @@ async function startBot() {
             aiAssistant.reloadKnowledge();
         }
     });
-
-
 
     // ============================================================
     // 👋 GROUP PARTICIPANTS UPDATE (Welcome/Bye)
