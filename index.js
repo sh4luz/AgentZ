@@ -402,10 +402,21 @@ async function startBot() {
     sock.ev.on('messages.upsert', async m => {
         const msg = m.messages[0];
         if (!msg.message) return;
-        
+
+        // 🛑 1. බොට් තමන්ම යවන මැසේජ් (Bot Reply) ආයේ කියවන්නේ නෑ
+        if (msg.key.fromMe) return; 
+
+        // 🛑 2. System / Protocol Messages අතහරිනවා (මේක තමයි වැදගත්ම එක)
+        // (ඔයාගේ Personal නම්බර් එකෙන් History Sync වෙද්දී එන මැසේජ් මේකෙන් අහුවෙනවා. එතකොට Loop වෙන්නේ නෑ)
+        if (msg.message.protocolMessage || msg.message.senderKeyDistributionMessage) return;
+
+        // 🛑 3. Status (WhatsApp Status) බලන ඒවා අතහරිනවා
         if (msg.key.remoteJid === "status@broadcast") return;
+        
+        // 🛑 4. Newsletter (Channels) වලින් එන ඒවා අතහරිනවා
         if (msg.key.remoteJid.includes("@newsletter")) return;
 
+        // ... මෙතනින් පල්ලෙහාට ඔයාගේ අනිත් කෝඩ් (Text හදාගන්න ඒවා) තියන්න ...
         const from = msg.key.remoteJid;
 
         // ✅ මම මේ කොටස උඩට ගත්තා (නැත්නම් isOwner Error එනවා)
@@ -999,5 +1010,6 @@ server.listen(port, () => {
 });
 
 // --------------------
+
 
 
