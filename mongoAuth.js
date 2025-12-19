@@ -6,17 +6,32 @@ const authSchema = new mongoose.Schema({ _id: String, creds: Object });
 const Auth = mongoose.model('Auth', authSchema);
 
 const useMongoDBAuthState = async (collectionName) => {
-    const writeData = (data, id) => ({ _id: id, creds: data });
+    
+    // Data ලියන විදිහ
+    const writeData = (data, id) => {
+        // Buffer ටික JSON විදිහට හරවලා Database එකට යවනවා
+        const serialized = JSON.parse(JSON.stringify(data, BufferJSON.replacer));
+        return { _id: id, creds: serialized };
+    };
+
+    // Data කියවන විදිහ (මෙතන තමයි Error එක හැදුවේ)
     const readData = async (id) => {
         try {
             const data = await Auth.findById(id);
-            return data ? data.creds : null;
-        } catch (error) { return null; }
+            if (!data) return null;
+            // 👇 මේ පේළියෙන් තමයි Binary එක ආයේ Buffer එකක් කරන්නේ
+            return JSON.parse(JSON.stringify(data.creds), BufferJSON.reviver);
+        } catch (error) { 
+            return null; 
+        }
     };
+
     const removeData = async (id) => {
         try { await Auth.findByIdAndDelete(id); } catch (error) {}
     };
+
     const creds = await readData(collectionName) || initAuthCreds();
+
     return {
         state: {
             creds,
@@ -38,8 +53,11 @@ const useMongoDBAuthState = async (collectionName) => {
                         for (const id in data[category]) {
                             const value = data[category][id];
                             const key = `${collectionName}-${category}-${id}`;
-                            if (value) tasks.push(Auth.findByIdAndUpdate(key, writeData(value, key), { upsert: true, new: true }));
-                            else tasks.push(removeData(key));
+                            if (value) {
+                                tasks.push(Auth.findByIdAndUpdate(key, writeData(value, key), { upsert: true, new: true }));
+                            } else {
+                                tasks.push(removeData(key));
+                            }
                         }
                     }
                     await Promise.all(tasks);
@@ -51,4 +69,5 @@ const useMongoDBAuthState = async (collectionName) => {
         }
     };
 };
+
 module.exports = { useMongoDBAuthState };
