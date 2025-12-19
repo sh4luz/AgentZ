@@ -295,17 +295,7 @@ async function startBot() {
         }
     });
 
-    // Logger
-    const originalSendMessage = sock.sendMessage;
-    sock.sendMessage = async (jid, content, options) => {
-        try {
-            let logText = content.text || "[Media Message]";
-            if (!logText.includes("🔐")) {
-                console.log(`📤 BOT REPLY to ${jid.split('@')[0]}: ${logText.substring(0, 60)}`);
-            }
-        } catch (e) {}
-        return await originalSendMessage.call(sock, jid, content, options);
-    };
+    
 
     // ✅ FULL DASHBOARD MENU (ඔයාගේ පරණ එකමයි)
     const getDashboardMenu = () => {
@@ -1010,6 +1000,7 @@ server.listen(port, () => {
 });
 
 // --------------------
+
 
 
 
