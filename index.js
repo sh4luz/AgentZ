@@ -220,39 +220,33 @@ function addToQueue(sock, from, isPriority, taskFunction) {
 // ============================================================
 async function startBot() {
     
-    // 1. Database Connection (Koyeb Env Variable or Hardcoded)
-    // අපි කලින් upload.js එකේ පාවිච්චි කළ Link එක මෙතනට Auto එන විදිහට හදමු Koyeb Settings වලින්.
+    // 1. Database Connection
     const MONGO_URI = process.env.MONGO_URI; 
-
     if (mongoose.connection.readyState !== 1) {
-        if (!MONGO_URI) {
-            console.log("⚠️ NO MONGO_URI FOUND! Please set it in Koyeb Settings.");
+        if (MONGO_URI) {
+            await mongoose.connect(MONGO_URI).catch(err => console.error("❌ DB Error:", err));
+            console.log("🛢️ DB Connected!");
         } else {
-            try {
-                await mongoose.connect(MONGO_URI);
-                console.log("🛢️ Connected to MongoDB Successfully!");
-            } catch (err) {
-                console.error("❌ MongoDB Connect Error:", err);
-            }
+            console.log("⚠️ No MONGO_URI found!");
         }
     }
     // 2. Session එක MongoDB හරහා ගැනීම 
     // 2. Session Management (MongoDB)
     // ✅ මෙන්න මෙතන තමයි අපි අර Upload කළ නම දෙන්නේ: 'auth_info_baileys'
     // Koyeb එකෙන් නම ගන්නවා, නැත්නම් අපි Upload කරපු නම (auth_info_baileys) ගන්නවා
-const sessionName = process.env.SESSION_ID || 'auth_info_baileys';
-const { state, saveCreds } = await useMongoDBAuthState(sessionName);
+// 2. Session Load
+    const sessionName = process.env.SESSION_ID || 'auth_info_baileys';
+    const { state, saveCreds } = await useMongoDBAuthState(sessionName);
     
-    console.log(`🔄 Initializing WhatsApp Connection (Session: ${sessionName})...`);
+    console.log(`🔄 Initializing WhatsApp Connection...`);
 
-    // 3. Version Fetching
     const { version } = await fetchLatestBaileysVersion();
 
     sock = makeWASocket({
         version,
         auth: state,
         logger: pino({ level: 'silent' }), 
-        browser: ["Ubuntu", "Chrome", "20.0.04"], // ✅ Linux Fix for 405 Error
+        browser: ["Ubuntu", "Chrome", "20.0.04"], 
         printQRInTerminal: false,
         markOnlineOnConnect: true, 
         generateHighQualityLinkPreview: true,
@@ -260,6 +254,25 @@ const { state, saveCreds } = await useMongoDBAuthState(sessionName);
         retryRequestDelayMs: 5000,
         syncFullHistory: false 
     });
+
+    // 🔴 PAIRING CODE LOGIC (Added Back)
+    if (!sock.authState.creds.registered) {
+        // 👇 ඔයාගේ නම්බර් එක මෙතනට දාන්න (උදා: "947xxxxxx")
+        const phoneNumber = "94761358233"; 
+        
+        console.log("⏳ Waiting for Pairing Code...");
+        setTimeout(async () => {
+            try {
+                let code = await sock.requestPairingCode(phoneNumber);
+                code = code?.match(/.{1,4}/g)?.join("-") || code;
+                console.log("\n==================================================");
+                console.log("🔐 YOUR PAIRING CODE:  " + code);
+                console.log("==================================================\n");
+            } catch (err) {
+                console.log("❌ Pairing Code Error: ", err);
+            }
+        }, 5000);
+    }
 
     // Proxy (Anti-Ban)
     const silentSock = new Proxy(sock, {
@@ -269,7 +282,7 @@ const { state, saveCreds } = await useMongoDBAuthState(sessionName);
         }
     });
 
-    // Message Logger
+    // Logger
     const originalSendMessage = sock.sendMessage;
     sock.sendMessage = async (jid, content, options) => {
         try {
@@ -328,7 +341,7 @@ const { state, saveCreds } = await useMongoDBAuthState(sessionName);
     
     sock.ev.on('creds.update', saveCreds);
 
-// 4. Connection Handler (Fixed)
+// Connection Handler
     sock.ev.on('connection.update', (update) => {
         const { connection, lastDisconnect } = update;
         
@@ -336,9 +349,8 @@ const { state, saveCreds } = await useMongoDBAuthState(sessionName);
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             console.log("❌ Connection Closed. Reason:", statusCode);
             
-            // ✅ 405 ආවොත් කෙලින්ම Restart වෙනවා (Koyeb Fix)
             if (statusCode === 405) {
-                console.log("⛔ IP BLOCKED (405). Process Exiting for Restart...");
+                console.log("⛔ IP BLOCKED (405). Restarting...");
                 process.exit(0); 
             } else {
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
@@ -346,14 +358,13 @@ const { state, saveCreds } = await useMongoDBAuthState(sessionName);
                     console.log("⏳ Reconnecting in 5s...");
                     setTimeout(startBot, 5000);
                 } else {
-                    console.log("❌ Logged Out. Please Re-Upload Session.");
+                    console.log("❌ Logged Out. Cleared Session.");
                     process.exit(1);
                 }
             }
         } else if(connection === 'open') {
             console.log('✅ Bot Connected Successfully!');
             sendAdminCode();
-            
             if (SETTINGS.birthday) setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
             healthCheck.checkServers(sock);
             aiAssistant.reloadKnowledge();
