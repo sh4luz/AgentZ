@@ -179,11 +179,24 @@ const getQuotedUser = (msg) => {
 
 const sendAdminCode = async () => {
     if (!sock) return;
+
+    // 1. කලින් වගේම Code එක හදාගන්නවා
     dynamicSecretCode = Math.random().toString(36).slice(-6).toUpperCase();
     Logger.log(`🔐SECURITY CODE: ${dynamicSecretCode}`);
+
+    // 2. Owner ව හොයාගන්නවා
     const ownerJid = formatJid(CONFIG.OWNER_PHONE); 
+
     if (ownerJid) {
-        await sock.sendMessage(ownerJid, { text: `🔐 ADMIN LOGIN CODE: ${dynamicSecretCode}` });
+        // 3. TRY...CATCH එකක් දානවා මැසේජ් එක යවද්දී ලෙඩ දුන්නොත් බොට් බේරගන්න
+        try {
+            await sock.sendMessage(ownerJid, { 
+                text: `✅ *AgentZ Connected Successfully!*\n\n🔐 *Your Security Code:* ${dynamicSecretCode}\n\n⚠️ බොට් දැන් ස්ථාවරයි. විනාඩියක් පමණ යනතුරු වෙනත් විධානයන් ලබාදීමෙන් වළකින්න.` 
+            });
+        } catch (e) {
+            // මැසේජ් එක ගියේ නැත්නම් මෙතනින් නවතිනවා, බොට් Restart වෙන්නේ නැහැ
+            console.log("❌ Admin Code එක යවන්න බැරි වුණා, ඒත් බොට් දිගටම වැඩ කරයි.");
+        }
     }
 };
 
@@ -356,7 +369,7 @@ async function startBot() {
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
                 if(shouldReconnect) {
                     console.log("⏳ Reconnecting in 5s...");
-                    setTimeout(startBot, 5000);
+                    setTimeout(startBot, 15000);
                 } else {
                     console.log("❌ Logged Out. Cleared Session.");
                     process.exit(1);
@@ -365,7 +378,7 @@ async function startBot() {
         } else if(connection === 'open') {
             console.log('✅ Bot Connected Successfully!');
             sendAdminCode();
-            if (SETTINGS.birthday) setTimeout(() => birthdayBot.runBirthdayWisher(sock), 5000);
+            if (SETTINGS.birthday) setTimeout(() => birthdayBot.runBirthdayWisher(sock), 120000);
             healthCheck.checkServers(sock);
             aiAssistant.reloadKnowledge();
         }
