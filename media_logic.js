@@ -288,16 +288,25 @@ async function handleSong(sock, from, text) {
                 const dlUrl = await apis[i]();
                 if (dlUrl) {
                     await downloadWithProgress(dlUrl, filePath, sock, from, initMsg, video.title);
+                    
                     if (isValidFile(filePath)) {
-                        // 1. Send Thumbnail
-                        await sock.sendMessage(from, { image: { url: video.thumbnail }, caption: `✅ *Downloaded:*\n${video.title}\n⏱️ ${video.timestamp}${CONFIG.FOOTER}` });
-                        // 2. Send Audio
-                        await sock.sendMessage(from, { audio: { url: filePath }, mimetype: 'audio/mpeg', ptt: false });
-                        success = true;
-                        break;
+                        success = true; // ✅ ෆයිල් එක හරි කියලා මාක් කරගන්නවා
+
+                        // 📨 මැසේජ් යවන එක වෙනම Try එකක් ඇතුලට දානවා (එතකොට මේක ෆේල් වුනාට Loop එක යන්නේ නෑ)
+                        try {
+                            await sock.sendMessage(from, { image: { url: video.thumbnail }, caption: `✅ *Downloaded:*\n${video.title}\n⏱️ ${video.timestamp}${CONFIG.FOOTER}` });
+                            await sock.sendMessage(from, { audio: { url: filePath }, mimetype: 'audio/mpeg', ptt: false });
+                        } catch (sendErr) {
+                            console.log("⚠️ Media Sending Error (Song):", sendErr.message);
+                        }
+                        
+                        break; // 🛑 අනිවාර්යයෙන්ම Loop එක කඩනවා (Stop Searching)
                     }
                 }
-            } catch (e) {}
+            } catch (e) {
+                // ඩවුන්ලෝඩ් එක ෆේල් වුනොත් විතරක් ඊළඟ එකට යනවා
+            }
+        
         }
         if (!success) await sock.sendMessage(from, { text: "❌ All Servers Failed.", edit: initMsg.key });
 
@@ -452,21 +461,29 @@ async function handleVideo(sock, from, text, isOwner) {
 
 
         let success = false;
+        // handleVideo ඇතුලේ තියෙන Loop එක මෙහෙම වෙනස් කරන්න 👇
         for (let i = 0; i < apis.length; i++) {
             try {
                 const dlUrl = await apis[i]();
                 if (dlUrl) {
                     await downloadWithProgress(dlUrl, filePath, sock, from, initMsg, video.title);
+                    
                     if (isValidFile(filePath)) {
-                        // 1. Send Thumbnail (Wait a bit for visual)
-                        await sock.sendMessage(from, { image: { url: video.thumbnail }, caption: `✅ *Video Ready:*\n${video.title}` });
-                        // 2. Send Video
-                        await sock.sendMessage(from, { video: { url: filePath }, caption: `${video.title}${CONFIG.FOOTER}`, mimetype: 'video/mp4' });
-                        success = true;
-                        break;
+                        success = true; // ✅ ෆයිල් එක හරි
+
+                        // 📨 මැසේජ් යවන එක වෙනම Try එකක් ඇතුලට (Safe Sending)
+                        try {
+                            await sock.sendMessage(from, { image: { url: video.thumbnail }, caption: `✅ *Video Ready:*\n${video.title}` });
+                            await sock.sendMessage(from, { video: { url: filePath }, caption: `${video.title}${CONFIG.FOOTER}`, mimetype: 'video/mp4' });
+                        } catch (sendErr) {
+                             console.log("⚠️ Media Sending Error (Video):", sendErr.message);
+                        }
+
+                        break; // 🛑 අනිවාර්යයෙන්ම Loop එක කඩනවා
                     }
                 }
             } catch (e) {}
+        
         }
         if (!success) await sock.sendMessage(from, { text: "❌ All Servers Failed.", edit: initMsg.key });
 
@@ -611,25 +628,30 @@ async function downloadTikTok(url, sock, from) {
         let success = false;
         
         // Loop through 'apis'
+        // downloadTikTok එකේ Loop එක:
         for (let i = 0; i < apis.length; i++) {
             try {
-                // Logger.log(`Trying TikTok Server ${i+1}...`);
                 const videoUrl = await apis[i]();
                 
                 if (videoUrl) {
-                    // Smart Downloader එක call කරනවා
                     await downloadWithProgress(videoUrl, filePath, sock, from, initMsg, "TikTok Video");
                     
                     if (isValidFile(filePath)) {
-                        await sock.sendMessage(from, { text: "✅ *TikTok Downloaded!* Sending Video...", edit: initMsg.key });
-                        await sock.sendMessage(from, { video: { url: filePath }, caption: `🎥 TikTok${CONFIG.FOOTER}`, mimetype: 'video/mp4' });
                         success = true;
-                        break;
+
+                        try {
+                            await sock.sendMessage(from, { text: "✅ *TikTok Downloaded!* Sending Video...", edit: initMsg.key });
+                            await sock.sendMessage(from, { video: { url: filePath }, caption: `🎥 TikTok${CONFIG.FOOTER}`, mimetype: 'video/mp4' });
+                        } catch (sendErr) {
+                            console.log("⚠️ TikTok Send Error:", sendErr.message);
+                        }
+
+                        break; // 🛑 Loop එක කඩනවා
                     }
                 }
-            } catch (e) {
-                // Server fail වුනාට කමක් නෑ ඊළඟ එකට යනවා
-            }
+            } catch (e) {}
+        
+            
         }
 
         if(!success) await sock.sendMessage(from, { text: "❌ TikTok Failed (All Servers Busy).", edit: initMsg.key });
@@ -677,19 +699,27 @@ async function downloadFB(url, sock, from) {
         let success = false;
         
         // Loop uses 'apis'
+        // downloadFB එකේ Loop එක:
         for (let i = 0; i < apis.length; i++) {
             try {
                 const dlUrl = await apis[i]();
                 if (dlUrl) {
-                     await downloadWithProgress(dlUrl, filePath, sock, from, initMsg, "Facebook Video");
-                     if (isValidFile(filePath)) {
-                        await sock.sendMessage(from, { text: "✅ *FB Downloaded!* Sending...", edit: initMsg.key });
-                        await sock.sendMessage(from, { video: { url: filePath }, caption: `📘 FB Video${CONFIG.FOOTER}`, mimetype: 'video/mp4' });
+                      await downloadWithProgress(dlUrl, filePath, sock, from, initMsg, "Facebook Video");
+                      if (isValidFile(filePath)) {
                         success = true;
-                        break;
+
+                        try {
+                            await sock.sendMessage(from, { text: "✅ *FB Downloaded!* Sending...", edit: initMsg.key });
+                            await sock.sendMessage(from, { video: { url: filePath }, caption: `📘 FB Video${CONFIG.FOOTER}`, mimetype: 'video/mp4' });
+                        } catch (sendErr) {
+                            console.log("⚠️ FB Send Error:", sendErr.message);
+                        }
+
+                        break; // 🛑 Loop එක කඩනවා
                     }
                 }
             } catch (e) {}
+        
         }
         if(!success) await sock.sendMessage(from, { text: "❌ FB Failed (Servers Busy).", edit: initMsg.key });
     } catch (e) { 
@@ -821,6 +851,7 @@ async function downloadSpotify(url, sock, from) {
         ];
 
         let success = false;
+        // downloadSpotify එකේ Loop එක:
         for (let i = 0; i < apis.length; i++) {
             try {
                 const data = await apis[i]();
@@ -828,13 +859,20 @@ async function downloadSpotify(url, sock, from) {
                 if (dlUrl) {
                     await downloadWithProgress(dlUrl, filePath, sock, from, initMsg, data.title || "Spotify Song");
                     if (isValidFile(filePath)) {
-                         await sock.sendMessage(from, { image: { url: data.image || data.cover }, caption: `✅ *Downloaded:*\n${data.title}${CONFIG.FOOTER}` });
-                         await sock.sendMessage(from, { audio: { url: filePath }, mimetype: 'audio/mpeg' });
                          success = true;
-                         break;
+                         
+                         try {
+                             await sock.sendMessage(from, { image: { url: data.image || data.cover }, caption: `✅ *Downloaded:*\n${data.title}${CONFIG.FOOTER}` });
+                             await sock.sendMessage(from, { audio: { url: filePath }, mimetype: 'audio/mpeg' });
+                         } catch (sendErr) {
+                             console.log("⚠️ Spotify Send Error:", sendErr.message);
+                         }
+
+                         break; // 🛑 Loop එක කඩනවා
                     }
                 }
             } catch (e) {}
+        
         }
         if(!success) await sock.sendMessage(from, { text: "❌ Spotify Failed.", edit: initMsg.key });
     } catch (e) { Logger.log(e.message); }
@@ -951,19 +989,24 @@ async function handleWeather(sock, from, text) {
 
     // LOOP THROUGH 20 SERVERS
     let success = false;
+   // handleWeather එකේ Loop එක:
     for (let i = 0; i < providers.length; i++) {
         try {
-            // Uncomment next line to debug speed
-            // Logger.log(`Trying Weather Server ${i+1}...`);
             const reply = await providers[i]();
             if (reply && !reply.includes("Unknown") && reply.length > 10) {
-                await sock.sendMessage(from, { text: reply, edit: initMsg.key });
-                success = true;
-                break; // හරි ගිය ගමන් නවතිනවා
+                
+                try {
+                    await sock.sendMessage(from, { text: reply, edit: initMsg.key });
+                    success = true;
+                } catch (sendErr) {
+                    console.log("⚠️ Weather Send Error:", sendErr.message);
+                }
+                
+                if (success) break; // 🛑 මැසේජ් එක ගියා නම් විතරක් නවතිනවා
             }
-        } catch (e) {
-            // Fail වුනාට අවුලක් නෑ, ඊළඟ එකට යනවා
-        }
+        } catch (e) {}
+    
+        
     }
 
     if (!success) {
