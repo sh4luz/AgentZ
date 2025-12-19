@@ -294,6 +294,19 @@ async function startBot() {
             return target[prop];
         }
     });
+     // Message Deduplication
+        if (PROCESSED_MSGS.has(msg.key.id)) return;
+        PROCESSED_MSGS.add(msg.key.id);
+        setTimeout(() => PROCESSED_MSGS.delete(msg.key.id), 5000);
+
+        let text = msg.message.conversation || msg.message.extendedTextMessage?.text || msg.message.imageMessage?.caption || '';
+        const isMedia = (msg.message.imageMessage || msg.message.videoMessage);
+        if (!text.trim() && !isMedia) return;
+
+        if (msg.key.fromMe) return; 
+        if (text.includes("🔐 CODE:")) return;
+
+        Logger.log(`📩 [${senderNum} @ ${from.endsWith('@g.us') ? 'Group' : 'DM'}]: ${text}`);
 
     
 
@@ -443,20 +456,7 @@ async function startBot() {
             });
         }
 
-        // Message Deduplication
-        if (PROCESSED_MSGS.has(msg.key.id)) return;
-        PROCESSED_MSGS.add(msg.key.id);
-        setTimeout(() => PROCESSED_MSGS.delete(msg.key.id), 5000);
-
-        let text = msg.message.conversation || msg.message.extendedTextMessage?.text || msg.message.imageMessage?.caption || '';
-        const isMedia = (msg.message.imageMessage || msg.message.videoMessage);
-        if (!text.trim() && !isMedia) return;
-
-        if (msg.key.fromMe) return; 
-        if (text.includes("🔐 CODE:")) return;
-
-        Logger.log(`📩 [${senderNum} @ ${from.endsWith('@g.us') ? 'Group' : 'DM'}]: ${text}`);
-
+        
         
         // ============================================================
         // 2. OWNER COMMANDS PANEL (UPDATED - FULL VERSION)
@@ -1000,6 +1000,7 @@ server.listen(port, () => {
 });
 
 // --------------------
+
 
 
 
