@@ -1,14 +1,18 @@
 const { 
-    makeWASocket, 
+    default: makeWASocket, 
     useMultiFileAuthState, 
     DisconnectReason, 
-    downloadMediaMessage 
+    fetchLatestBaileysVersion, 
+    makeCacheableSignalKeyStore, 
+    proto 
 } = require('@whiskeysockets/baileys');
+
 const pino = require('pino');
-const qrcode = require('qrcode-terminal');
 const fs = require('fs');
-const cron = require('node-cron');
-const Tesseract = require('tesseract.js'); 
+const cron = require('node-cron');      // Schedule වැඩ වලට
+const Tesseract = require('tesseract.js'); // Image to Text වැඩ වලට
+const mongoose = require('mongoose');   // Database එකට (අලුතෙන් දැම්මා)
+const { useMongoDBAuthState } = require('./mongoAuth'); // අපි අර අලුතෙන් හදපු ෆයිල් එක
 
 // ============================================================
 // 📂 IMPORTS & MODULES
@@ -954,4 +958,5 @@ const server = http.createServer((req, res) => {
 server.listen(port, () => {
     console.log(`Server running on port ${port}`);
 });
+
 // --------------------
