@@ -399,24 +399,23 @@ async function startBot() {
 // ============================================================
 // 📩 MESSAGE HANDLER (The Core)
 // ============================================================
-    sock.ev.on('messages.upsert', async m => {
-        const msg = m.messages[0];
-        if (!msg.message) return;
+   sock.ev.on('messages.upsert', async m => {
+    const msg = m.messages[0];
+    if (!msg.message) return;
 
-        // 🛑 1. බොට් තමන්ම යවන මැසේජ් (Bot Reply) ආයේ කියවන්නේ නෑ
-        if (msg.key.fromMe) return; 
+    // 🛑 1. බොට් තමන්ම යවන මැසේජ් (Bot Reply) ආයේ කියවන්නේ නෑ
+    if (msg.key.fromMe) return; 
 
-        // 🛑 2. System / Protocol Messages අතහරිනවා (මේක තමයි වැදගත්ම එක)
-        // (ඔයාගේ Personal නම්බර් එකෙන් History Sync වෙද්දී එන මැසේජ් මේකෙන් අහුවෙනවා. එතකොට Loop වෙන්නේ නෑ)
-        if (msg.message.protocolMessage || msg.message.senderKeyDistributionMessage) return;
+    // 🛑 2. System / Protocol Messages අතහරිනවා (මේක තමයි වැදගත්ම එක)
+    // (ඔයාගේ Personal නම්බර් එකෙන් History Sync වෙද්දී එන මැසේජ් මේකෙන් අහුවෙනවා. එතකොට Loop වෙන්නේ නෑ)
+    if (msg.message.protocolMessage || msg.message.senderKeyDistributionMessage) return;
 
-        // 🛑 3. Status (WhatsApp Status) බලන ඒවා අතහරිනවා
-        if (msg.key.remoteJid === "status@broadcast") return;
-        
-        // 🛑 4. Newsletter (Channels) වලින් එන ඒවා අතහරිනවා
-        if (msg.key.remoteJid.includes("@newsletter")) return;
+    // 🛑 3. Status (WhatsApp Status) බලන ඒවා අතහරිනවා
+    if (msg.key.remoteJid === "status@broadcast") return;
+    
+    // 🛑 4. Newsletter (Channels) වලින් එන ඒවා අතහරිනවා
+    if (msg.key.remoteJid.includes("@newsletter")) return;
 
-        // ... මෙතනින් පල්ලෙහාට ඔයාගේ අනිත් කෝඩ් (Text හදාගන්න ඒවා) තියන්න ...
         const from = msg.key.remoteJid;
 
         // ✅ මම මේ කොටස උඩට ගත්තා (නැත්නම් isOwner Error එනවා)
@@ -429,6 +428,7 @@ async function startBot() {
         
         const vipNumbers = Array.isArray(CONFIG.VIP_USER_PHONE) ? CONFIG.VIP_USER_PHONE : [CONFIG.VIP_USER_PHONE];
         const isVip = vipNumbers.map(v => cleanNum(v)).includes(senderNum);
+
 
 
         if (from.endsWith('@g.us')) {
@@ -1010,6 +1010,7 @@ server.listen(port, () => {
 });
 
 // --------------------
+
 
 
 
