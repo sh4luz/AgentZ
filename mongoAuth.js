@@ -1,25 +1,21 @@
 const mongoose = require('mongoose');
 const { proto, initAuthCreds, BufferJSON } = require('@whiskeysockets/baileys');
 
-// MongoDB Schema
 const authSchema = new mongoose.Schema({ _id: String, creds: Object });
 const Auth = mongoose.model('Auth', authSchema);
 
 const useMongoDBAuthState = async (collectionName) => {
     
-    // Data ලියන විදිහ
+    // Data ලියන විදිහ (Buffer -> JSON)
     const writeData = (data, id) => {
-        // Buffer ටික JSON විදිහට හරවලා Database එකට යවනවා
-        const serialized = JSON.parse(JSON.stringify(data, BufferJSON.replacer));
-        return { _id: id, creds: serialized };
+        return { _id: id, creds: JSON.parse(JSON.stringify(data, BufferJSON.replacer)) };
     };
 
-    // Data කියවන විදිහ (මෙතන තමයි Error එක හැදුවේ)
+    // Data කියවන විදිහ (JSON -> Buffer)
     const readData = async (id) => {
         try {
             const data = await Auth.findById(id);
             if (!data) return null;
-            // 👇 මේ පේළියෙන් තමයි Binary එක ආයේ Buffer එකක් කරන්නේ
             return JSON.parse(JSON.stringify(data.creds), BufferJSON.reviver);
         } catch (error) { 
             return null; 
