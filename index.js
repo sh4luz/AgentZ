@@ -268,23 +268,29 @@ async function startBot() {
         syncFullHistory: false 
     });
 
-    // 🔴 PAIRING CODE LOGIC (Added Back)
+    // 🔴 PAIRING CODE LOGIC (Updated to use Config)
     if (!sock.authState.creds.registered) {
-        // 👇 ඔයාගේ නම්බර් එක මෙතනට දාන්න (උදා: "947xxxxxx")
-        const phoneNumber = "94761358233"; 
         
-        console.log("⏳ Waiting for Pairing Code...");
-        setTimeout(async () => {
-            try {
-                let code = await sock.requestPairingCode(phoneNumber);
-                code = code?.match(/.{1,4}/g)?.join("-") || code;
-                console.log("\n==================================================");
-                console.log("🔐 YOUR PAIRING CODE:  " + code);
-                console.log("==================================================\n");
-            } catch (err) {
-                console.log("❌ Pairing Code Error: ", err);
-            }
-        }, 5000);
+        // 🔥 Config එකෙන් නම්බර් එක ගන්නවා. නැත්නම් හිස් එකක් තියනවා.
+        const phoneNumber = CONFIG.PAIRING_NUMBER || ""; 
+
+        if (!phoneNumber) {
+            console.log("⚠️ Pairing Number not set in config.js!");
+        } else {
+            console.log(`⏳ Waiting for Pairing Code to: ${phoneNumber}`);
+            
+            setTimeout(async () => {
+                try {
+                    let code = await sock.requestPairingCode(phoneNumber);
+                    code = code?.match(/.{1,4}/g)?.join("-") || code;
+                    console.log("\n==================================================");
+                    console.log("🔐 YOUR PAIRING CODE:  " + code);
+                    console.log("==================================================\n");
+                } catch (err) {
+                    console.log("❌ Pairing Code Error: ", err);
+                }
+            }, 5000);
+        }
     }
 
     // Proxy (Anti-Ban)
@@ -297,7 +303,7 @@ async function startBot() {
      // Message Deduplication
         if (PROCESSED_MSGS.has(msg.key.id)) return;
         PROCESSED_MSGS.add(msg.key.id);
-        setTimeout(() => PROCESSED_MSGS.delete(msg.key.id), 5000);
+        setTimeout(() => PROCESSED_MSGS.delete(msg.key.id), 120000);
 
         let text = msg.message.conversation || msg.message.extendedTextMessage?.text || msg.message.imageMessage?.caption || '';
         const isMedia = (msg.message.imageMessage || msg.message.videoMessage);
@@ -1000,6 +1006,7 @@ server.listen(port, () => {
 });
 
 // --------------------
+
 
 
 
