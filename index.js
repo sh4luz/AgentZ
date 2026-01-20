@@ -10,12 +10,10 @@ const pino = require('pino');
 const fs = require('fs');
 const cron = require('node-cron');
 const Tesseract = require('tesseract.js'); 
-const mongoose = require('mongoose'); // ✅ Koyeb සඳහා අලුතෙන් දැම්මා
+const mongoose = require('mongoose');
 const { useMongoDBAuthState } = require('./mongoAuth'); // ✅ MongoDB Session Logic
 
-// ============================================================
 // 📂 IMPORTS & MODULES
-// ============================================================
 const CONFIG = require('./config');
 const mediaBot = require('./media_logic');
 const aiAssistant = require('./ai_assistant');
@@ -26,9 +24,7 @@ const stickerBot = require('./sticker_logic');
 const Logger = require('./logger');
 const movieBot = require('./movie_logic'); // 🎬 IMPORTED CORRECTLY
 
-// ============================================================
 // 🔥 ANTI-CRASH SYSTEM (Error Handling)
-// ============================================================
 process.on('uncaughtException', (err) => {
     console.error('❌ Critical Error (Uncaught):', err);
     Logger.log(`❌ Critical Error: ${err.message}`);
@@ -39,9 +35,7 @@ process.on('unhandledRejection', (err) => {
     Logger.log(`❌ Unhandled Rejection: ${err.message}`);
 });
 
-// ============================================================
 // 💾 DATABASE & VARIABLES
-// ============================================================
 let sock; 
 let JOINED_USERS = new Set();
 let GIRL_VIP = new Set(); 
@@ -85,9 +79,7 @@ let MESSAGE_QUEUE = [];
 let ACTIVE_PROCESSES = 0;
 const MAX_CONCURRENT = 3; 
 
-// ============================================================
 // 📂 FILE SYSTEM INITIALIZATION
-// ============================================================
 const initDirectories = () => {
     const dirs = [
         './database',
@@ -159,9 +151,7 @@ const saveUsage = () => {
     fs.writeFileSync(USAGE_FILE, JSON.stringify(VIDEO_USAGE));
 };
 
-// ============================================================
 // 🛠️ HELPER FUNCTIONS
-// ============================================================
 const cleanNum = (num) => {
     return num ? num.toString().replace(/:\d+/, '').replace(/@.+/, '').replace(/[^0-9]/g, "") : "";
 };
@@ -180,29 +170,23 @@ const getQuotedUser = (msg) => {
 const sendAdminCode = async () => {
     if (!sock) return;
 
-    // 1. කලින් වගේම Code එක හදාගන්නවා
     dynamicSecretCode = Math.random().toString(36).slice(-6).toUpperCase();
     Logger.log(`🔐SECURITY CODE: ${dynamicSecretCode}`);
 
-    // 2. Owner ව හොයාගන්නවා
     const ownerJid = formatJid(CONFIG.OWNER_PHONE); 
 
     if (ownerJid) {
-        // 3. TRY...CATCH එකක් දානවා මැසේජ් එක යවද්දී ලෙඩ දුන්නොත් බොට් බේරගන්න
         try {
             await sock.sendMessage(ownerJid, { 
                 text: `✅ *AgentZ Connected Successfully!*\n\n🔐 *Your Security Code:* ${dynamicSecretCode}\n\n⚠️ බොට් දැන් ස්ථාවරයි. විනාඩියක් පමණ යනතුරු වෙනත් විධානයන් ලබාදීමෙන් වළකින්න.` 
             });
         } catch (e) {
-            // මැසේජ් එක ගියේ නැත්නම් මෙතනින් නවතිනවා, බොට් Restart වෙන්නේ නැහැ
             console.log("❌ Admin Code එක යවන්න බැරි වුණා, ඒත් බොට් දිගටම වැඩ කරයි.");
         }
     }
 };
 
-// ============================================================
 // 🚀 QUEUE PROCESSOR
-// ============================================================
 async function processQueue() {
     if (MESSAGE_QUEUE.length === 0 || ACTIVE_PROCESSES >= MAX_CONCURRENT) return;
     const task = MESSAGE_QUEUE.shift();
@@ -228,9 +212,7 @@ function addToQueue(sock, from, isPriority, taskFunction) {
     processQueue();
 }
 
-// ============================================================
 // 🤖 MAIN BOT START FUNCTION (FINAL FIXED VERSION)
-// ============================================================
 async function startBot() {
     
     // 1. Database Connection
@@ -243,10 +225,7 @@ async function startBot() {
             console.log("⚠️ No MONGO_URI found!");
         }
     }
-    // 2. Session එක MongoDB හරහා ගැනීම 
     // 2. Session Management (MongoDB)
-    // ✅ මෙන්න මෙතන තමයි අපි අර Upload කළ නම දෙන්නේ: 'auth_info_baileys'
-    // Koyeb එකෙන් නම ගන්නවා, නැත්නම් අපි Upload කරපු නම (auth_info_baileys) ගන්නවා
 // 2. Session Load
     const sessionName = process.env.SESSION_ID || 'auth_info_baileys';
     const { state, saveCreds } = await useMongoDBAuthState(sessionName);
@@ -271,7 +250,6 @@ async function startBot() {
     // 🔴 PAIRING CODE LOGIC (Updated to use Config)
     if (!sock.authState.creds.registered) {
         
-        // 🔥 Config එකෙන් නම්බර් එක ගන්නවා. නැත්නම් හිස් එකක් තියනවා.
         const phoneNumber = CONFIG.PAIRING_NUMBER || ""; 
 
         if (!phoneNumber) {
@@ -316,7 +294,6 @@ async function startBot() {
 
     
 
-    // ✅ FULL DASHBOARD MENU (ඔයාගේ පරණ එකමයි)
     const getDashboardMenu = () => {
         let dash = `🌐 *Agent_z Bot DASHBOARD* 🌐\n\n`;
         dash += `✅ *Verification Success!* Welcome to the bot.\n\n`;
@@ -339,16 +316,13 @@ async function startBot() {
         return dash;
     };
     
-    // ============================================================
     // 📞 ANTI-CALL SYSTEM (Call Rejecter)
-    // ============================================================
     sock.ev.on('call', async (node) => {
         const { id, from, status } = node[0];
         if (status === 'offer') {
             console.log(`📞 Rejected Call from ${from.split('@')[0]}`);
             await sock.rejectCall(id, from);
             
-            // Busy මැසේජ් එකක් යවනවා (Audio එකක් තියෙනවා නම්)
             if (fs.existsSync('./busy.mp3')) {
                 await sock.sendMessage(from, { 
                     audio: fs.readFileSync('./busy.mp3'), 
@@ -392,9 +366,7 @@ async function startBot() {
             aiAssistant.reloadKnowledge();
         }
     });
-    // ============================================================
 // 👋 GROUP PARTICIPANTS UPDATE (Welcome/Bye)
-// ============================================================
     sock.ev.on('group-participants.update', async (update) => {
         if (!SETTINGS.g_welcome) return;
 
@@ -405,29 +377,21 @@ async function startBot() {
         }
     });
 
-// ============================================================
 // 📩 MESSAGE HANDLER (The Core)
-// ============================================================
    sock.ev.on('messages.upsert', async m => {
     const msg = m.messages[0];
     if (!msg.message) return;
 
-    // 🛑 1. බොට් තමන්ම යවන මැසේජ් (Bot Reply) ආයේ කියවන්නේ නෑ
     if (msg.key.fromMe) return; 
 
-    // 🛑 2. System / Protocol Messages අතහරිනවා (මේක තමයි වැදගත්ම එක)
-    // (ඔයාගේ Personal නම්බර් එකෙන් History Sync වෙද්දී එන මැසේජ් මේකෙන් අහුවෙනවා. එතකොට Loop වෙන්නේ නෑ)
     if (msg.message.protocolMessage || msg.message.senderKeyDistributionMessage) return;
 
-    // 🛑 3. Status (WhatsApp Status) බලන ඒවා අතහරිනවා
     if (msg.key.remoteJid === "status@broadcast") return;
     
-    // 🛑 4. Newsletter (Channels) වලින් එන ඒවා අතහරිනවා
     if (msg.key.remoteJid.includes("@newsletter")) return;
 
         const from = msg.key.remoteJid;
 
-        // ✅ මම මේ කොටස උඩට ගත්තා (නැත්නම් isOwner Error එනවා)
         const senderJid = msg.key.participant || from;
         const senderNum = cleanNum(senderJid.split('@')[0]);
         
@@ -450,13 +414,10 @@ async function startBot() {
             }
         }
 
-        // --- Inbox Auto React ---
-        // ගෘප් නොවන (Inbox) සහ Owner නොවන මැසේජ් වලට විතරක් රිඇට් කරයි
-        // (දැන් isOwner උඩින් හැදුන නිසා මේකෙ අවුලක් යන්නෙ නෑ)
         if (!from.endsWith('@g.us') && !isOwner) {
             await sock.sendMessage(from, { 
                 react: { 
-                    text: "🌐", // ඔයාට ඕන Emoji එකක් මෙතනට දාන්න
+                    text: "🌐",
                     key: msg.key 
                 } 
             });
@@ -464,15 +425,12 @@ async function startBot() {
 
         
         
-        // ============================================================
         // 2. OWNER COMMANDS PANEL (UPDATED - FULL VERSION)
-        // ============================================================
         if (text.startsWith('.cmd')) {
             const parts = text.trim().split(/\s+/);
             let authorized = isOwner || parts[1] === SETTINGS.master_code;
             
             if (authorized) {
-                // --- MENU DISPLAY ---
                 if (text.trim() === '.cmd' || (parts.length === 2 && parts[1] === SETTINGS.master_code)) {
                     let menu = `👑 *OWNER COMMANDS PANEL* 👑\n\n`;
                     menu += `⚙️ *SYSTEM*\n`;
@@ -498,7 +456,6 @@ async function startBot() {
                     return sock.sendMessage(from, { text: menu });
                 }
 
-                // --- 🔥 NEW: GROUP GLOBAL PANEL ---
                 if (parts[1] === 'group' || parts[2] === 'group') {
                      let subCmd = isOwner ? parts[2] : parts[3];
                      let subArg = isOwner ? parts[3] : parts[4];
@@ -542,7 +499,6 @@ async function startBot() {
                      return;
                 }
 
-                // --- STANDARD COMMANDS ---
                 let cmd = isOwner ? parts[1] : parts[2];
                 let arg = isOwner ? parts[2] : parts[3];
                 let fullArg = isOwner ? parts.slice(2).join(' ') : parts.slice(3).join(' ');
@@ -647,14 +603,11 @@ async function startBot() {
             return; // Stop here if it's an owner command
         }
 
-        // .menu command එක (හැමෝටම පෙනෙන ලෙස)
 if (text.trim().toLowerCase() === '.menu') {
     return await sock.sendMessage(from, { text: getDashboardMenu() });
 }
 
-        // ============================================================
         // 3. GLOBAL SECURITY CHECKS
-        // ============================================================
         if (from.includes(CONFIG.BIRTHDAY_ADMIN_NUMBER)) return;
         if (!SETTINGS.system && !isOwner && !isVip) return;
         if (BANNED_USERS[formatJid(senderNum)]) return;
@@ -676,22 +629,16 @@ if (text.trim().toLowerCase() === '.menu') {
 
         
 
-        // ============================================================
         // 🔥 NEW GROUP LOGIC CONNECTION
-        // ============================================================
         if (from.endsWith('@g.us')) {
             // Passing silentSock here ensuring Ghost Mode in Group Logic too
             await groupBot.handleGroupLogic(silentSock, msg, text, senderJid, from, isOwner);
         }
 
-        // ============================================================
         // 🚀 QUEUE & INBOX TASKS (UPDATED)
-        // ============================================================
         const queueTask = async () => {
 
-            // ====================================================
             // 🎬 MOVIE DOWNLOADER LOGIC (START)
-            // ====================================================
             const isMovieCmd = text.toLowerCase().startsWith('.movie');
             // Check for number reply
             const isNumReply = text.match(/^\d+$/) && msg.message.extendedTextMessage?.contextInfo?.quotedMessage;
@@ -707,12 +654,9 @@ if (text.trim().toLowerCase() === '.menu') {
                      if (isMovieCmd) return sock.sendMessage(from, { text: "⚠️ *Feature Disabled:* Movie Downloading is currently turned OFF by Owner." });
                  }
             }
-            // ====================================================
             // 🎬 MOVIE DOWNLOADER LOGIC (END)
-            // ====================================================
 
             
-            // --- A. STICKER (Allowed Everywhere) ---
             const isSticker = text.toLowerCase().startsWith('.sticker') || (msg.message.imageMessage && text.toLowerCase().includes('sticker'));
             
             if (isSticker) { 
@@ -724,7 +668,6 @@ if (text.trim().toLowerCase() === '.menu') {
                 }
             }
 
-            // --- B. MEDIA HANDLING (Inbox Only - Group is handled by group_logic now) ---
             if (!from.endsWith('@g.us')) {
                 // Check for Video Command (.sv)
                 const isVideoRequest = /^\.?\s*sv\b/i.test(text);
@@ -808,13 +751,10 @@ if (text.trim().toLowerCase() === '.menu') {
                 }
             }
 
-            // =======================================================
             // 🛑 GHOST MODE / OWNER BLOCK FOR AI
-            // =======================================================
             if (isOwner) return; 
             if (from.endsWith('@g.us')) return;
 
-            // --- C. AI ASSISTANT (SMART COMMAND & REPLY CONTEXT) ---
             if (!text.startsWith('.') && SETTINGS.ai) {
                 
                 // Girl Mode Check
@@ -825,21 +765,17 @@ if (text.trim().toLowerCase() === '.menu') {
 
                 try {
                     // 🔥 NEW: Check for Quoted Message (Reply Context)
-                    // මේ කෑල්ලෙන් තමයි රිප්ලයි කරපු එක අල්ලගන්නේ
                     let fullContext = text;
                     const quotedMsg = msg.message.extendedTextMessage?.contextInfo?.quotedMessage;
                     if (quotedMsg) {
                         const quotedText = quotedMsg.conversation || quotedMsg.extendedTextMessage?.text || quotedMsg.imageMessage?.caption || "";
                         if (quotedText) {
-                            // අපි AI එකට කියනවා මේකට තමයි රිප්ලයි කරේ කියලා
                             fullContext = `${text}\n\n[User also replied to this message]: "${quotedText}"`;
                         }
                     }
 
-                    // 1. AI එකෙන් උත්තරේ ගන්නවා (fullContext යවනවා)
                     let aiResponse = await aiAssistant.getSmartReply(fullContext); 
 
-                    // 2. බලනවා මේක කමාන්ඩ් එකක්ද කියලා (⚡EXEC: තිබුනොත්)
                     if (aiResponse && aiResponse.startsWith('⚡EXEC:')) {
                         let newCommand = aiResponse.replace('⚡EXEC:', '').trim();
                         Logger.log(`🤖 AI Triggered Command: ${newCommand}`);
@@ -849,7 +785,6 @@ if (text.trim().toLowerCase() === '.menu') {
                             return await mediaBot.handleSong(silentSock, from, newCommand);
                         }
 
-                        // 3.2 VIDEO DETECTED (.sv) - Limit Check එකත් එක්කම
                         if (newCommand.startsWith('.sv')) {
                             if (!isVip && !isOwner) {
                                 const todayUsage = VIDEO_USAGE[senderNum] || 0;
@@ -867,7 +802,6 @@ if (text.trim().toLowerCase() === '.menu') {
                             return await mediaBot.handleWeather(silentSock, from, newCommand);
                         }
                         
-                        // 3.4 MOVIE DETECTED (.movie) - AI එකට පුළුවන් මේක Trigger කරන්න
                         if (newCommand.startsWith('.movie')) {
                             return await movieBot.handleMovie(silentSock, from, newCommand, senderNum);
                         }
@@ -878,7 +812,6 @@ if (text.trim().toLowerCase() === '.menu') {
                         }
 
                     } else {
-                        // 4. කමාන්ඩ් එකක් නෙවෙයි නම්, සාමාන්‍ය විදිහට චැට් එක යවනවා
                         if (aiResponse) await sock.sendMessage(from, { text: aiResponse });
                     }
 
@@ -892,9 +825,7 @@ if (text.trim().toLowerCase() === '.menu') {
     });
 }
 
-// ============================================================
 // ⏰ SCHEDULED TASKS
-// ============================================================
 cron.schedule('0 * * * *', () => { 
     if(sock) healthCheck.checkServers(sock); 
 }, { scheduled: true, timezone: "Asia/Colombo" });
@@ -916,15 +847,11 @@ cron.schedule('0 23 * * *', () => {
     Logger.log("♻️ Daily Video Usage Reset (11 PM)");
 }, { scheduled: true, timezone: "Asia/Colombo" });
 
-// ============================================================
 // ⏰ AUTO COMMAND TRIGGER (REMOTE CONTROL)
-// ============================================================
 
-// ⚠️ පහත IDs වෙනුවට ඔයාගේ Group වල ඇත්ත JID දාන්න
 const GROUP_BG_ID = "1234567890@g.us";   // Background Video Group ID
 const GROUP_FUN_ID = "0987654321@g.us";  // Fun Video Group ID
 
-// 1. උදේ 06:00 -> Fun Group එකට 'upload fun' යවන්න
 cron.schedule('0 6 * * *', async () => {
     if(sock) {
         console.log("⏰ Sending Trigger: Morning Fun");
@@ -932,7 +859,6 @@ cron.schedule('0 6 * * *', async () => {
     }
 }, { scheduled: true, timezone: "Asia/Colombo" });
 
-// 2. උදේ 08:00 -> BG Group එකට 'upload bg' යවන්න
 cron.schedule('0 8 * * *', async () => {
     if(sock) {
         console.log("⏰ Sending Trigger: Morning BG");
@@ -940,7 +866,6 @@ cron.schedule('0 8 * * *', async () => {
     }
 }, { scheduled: true, timezone: "Asia/Colombo" });
 
-// 3. දවල් 02:30 -> Fun Group එකට 'upload fun' යවන්න
 cron.schedule('30 14 * * *', async () => {
     if(sock) {
         console.log("⏰ Sending Trigger: Afternoon Fun");
@@ -948,7 +873,6 @@ cron.schedule('30 14 * * *', async () => {
     }
 }, { scheduled: true, timezone: "Asia/Colombo" });
 
-// 4. හවස 05:00 -> BG Group එකට 'upload bg' යවන්න
 cron.schedule('0 17 * * *', async () => {
     if(sock) {
         console.log("⏰ Sending Trigger: Evening BG");
@@ -957,9 +881,7 @@ cron.schedule('0 17 * * *', async () => {
 }, { scheduled: true, timezone: "Asia/Colombo" });
 
 
-// ============================================================
 // 🧹 AUTO CACHE CLEANER (EVERY 2 HOURS)
-// ============================================================
 const clearFolder = (folderPath) => {
     try {
         if (!fs.existsSync(folderPath)) return;
@@ -971,7 +893,6 @@ const clearFolder = (folderPath) => {
             const filePath = path.join(folderPath, file);
             const stats = fs.statSync(filePath);
             
-            // විනාඩි 60 කට (3600000 ms) වඩා පරණ ෆයිල් මකනවා
             if (now - stats.mtimeMs > 3600000) {
                 fs.unlinkSync(filePath);
                 // console.log(`🗑️ Deleted: ${file}`);
@@ -992,7 +913,6 @@ cron.schedule('0 */2 * * *', () => {
 // Start
 startBot();
 
-// --- KOYEB SERVER ---
 const http = require('http');
 const port = process.env.PORT || 8000;
 
@@ -1005,7 +925,6 @@ server.listen(port, () => {
     console.log(`Server running on port ${port}`);
 });
 
-// --------------------
 
 
 

@@ -87,9 +87,7 @@ function humanizeReply(text) {
     return reply;
 }
 
-// ============================================================
 // 🧠 MAIN SMART REPLY FUNCTION (2025 DECEMBER LIST)
-// ============================================================
 async function getSmartReply(text, userId) {
     const senderNum = userId ? userId.split('@')[0] : "User";
     

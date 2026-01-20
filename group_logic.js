@@ -5,14 +5,11 @@ const Media = require('./media_logic');
 const yts = require('yt-search'); 
 const axios = require('axios');
 
-// ============================================================
 // 📂 DATABASE & CONFIGURATION
-// ============================================================
 const GROUPS_DIR = CONFIG.FILES.groupsDir;
 const GLOBAL_SETTINGS_FILE = CONFIG.FILES.settings;
 const BAD_WORDS_FILE = CONFIG.FILES.badWords;
 
-// 🖼️ IMAGE PATHS (මේ ෆොටෝ එක අනිවාර්යයෙන් PC එකේ තියෙන්න ඕන)
 const DEFAULT_IMG_PATH = path.join(__dirname, 'assets', 'default.jpg'); 
 
 // 🧠 MEMORY STORAGE (RAM only - Re-sets on restart)
@@ -40,9 +37,7 @@ const FACTS = [
     "The Eiffel Tower can be 15 cm taller during the summer."
 ];
 
-// ============================================================
 // 🛠️ HELPER FUNCTIONS: DATABASE MANAGEMENT
-// ============================================================
 
 // 1. Load Group Data
 function getGroupDB(jid) {
@@ -97,9 +92,7 @@ function updateGroupDB(jid, data) {
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
 }
 
-// ============================================================
 // 👋 EVENT HANDLER: WELCOME & GOODBYE (WITH DP LOGIC)
-// ============================================================
 async function handleGroupEvent(sock, update) {
     const { id, participants, action } = update;
     
@@ -188,9 +181,7 @@ _${db.settings.bye_msg}_
     }
 }
 
-// ============================================================
 // ⚙️ MAIN LOGIC HANDLER (ALL COMMANDS & CHECKS)
-// ============================================================
 async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
     // Only work in Groups
     if (!from.endsWith('@g.us')) return; 
@@ -216,15 +207,14 @@ async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
     
     const mentions = msg.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
     
-    // --- 👇 මෙන්න මෙතනට මේ කෑල්ල ඇතුළත් කරන්න ---
     let reactionEmoji = "";
 
     if (isOwner) {
-        reactionEmoji = "👑"; // ඔයා මැසේජ් එකක් දැම්මොත්
+        reactionEmoji = "👑";
     } else if (isSenderAdmin) {
-        reactionEmoji = "👮"; // ඇඩ්මින් කෙනෙක් මැසේජ් එකක් දැම්මොත්
+        reactionEmoji = "👮";
     } else {
-        reactionEmoji = "👤"; // සාමාන්‍ය මෙම්බර් කෙනෙක් මැසේජ් එකක් දැම්මොත්
+        reactionEmoji = "👤";
     }
 
     if (reactionEmoji) {
@@ -233,9 +223,7 @@ async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
         });
     }
 
-    // ============================================================
     // 🧠 1. MATH GAME ANSWER CHECKER (PRIORITY 1)
-    // ============================================================
     // This must run before commands to catch numbers
     if (ACTIVE_MATH_GAMES[from]) {
         let answer = parseInt(text.trim());
@@ -247,9 +235,7 @@ async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
         }
     }
 
-    // ============================================================
     // 💤 2. AFK SYSTEM (Auto-Reply & Remove)
-    // ============================================================
     // A. Check if sender was AFK -> Remove AFK
     if (db.afk_users && db.afk_users[sender]) {
         const afkTime = db.afk_users[sender].time;
@@ -269,9 +255,7 @@ async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
         }
     }
 
-    // ============================================================
     // 🛡️ 3. SECURITY CHECKS (AUTO MODERATION)
-    // ============================================================
     
     // A. Anti-Fake (Foreign Numbers)
     if (settings.antifake && !isSenderAdmin) {
@@ -337,9 +321,7 @@ async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
         return;
     }
 
-    // ============================================================
     // 🔗 4. AUTO MEDIA DOWNLOADERS
-    // ============================================================
     if (!text.startsWith('.')) {
         if (GLOBAL_SETTINGS.media) {
             // TikTok
@@ -363,9 +345,7 @@ async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
         return;
     }
 
-    // ============================================================
     // 🚀 5. COMMAND HANDLING
-    // ============================================================
     const parts = text.trim().split(' ');
     const rawCmd = parts[0].toLowerCase();
     const args = parts.slice(1);
@@ -416,9 +396,7 @@ async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
     // Resolve Command
     const cmd = cmdMap[rawCmd] || rawCmd;
 
-    // ---------------------------------------------------
     // 🔥 ADMIN PANEL (INBOX + IMAGE)
-    // ---------------------------------------------------
     if (cmd === '.panel') {
         if (!isSenderAdmin) return sock.sendMessage(from, { text: "🚫 *Access Denied:* Admins only!" });
         
@@ -473,9 +451,7 @@ async function handleGroupLogic(sock, msg, text, sender, from, isOwner) {
         await sock.sendMessage(from, { text: "📩 *Dashboard Sent!* Check your inbox." });
     }
 
-    // ---------------------------------------------------
     // 🌍 PUBLIC COMMANDS
-    // ---------------------------------------------------
     if (cmd === '.google') {
         if (!argText) return sock.sendMessage(from, { text: "🔎 Please type a search query." });
         await sock.sendMessage(from, { text: `
@@ -516,9 +492,7 @@ https://www.google.com/search?q=${args.join("+")}
         }
     }
 
-    // ---------------------------------------------------
     // 🎮 GAMES
-    // ---------------------------------------------------
     if (settings.games_sys && GLOBAL_SETTINGS.g_games !== false) {
         if (cmd === '.math') {
             const a = Math.floor(Math.random() * 50) + 1;
@@ -535,12 +509,9 @@ https://www.google.com/search?q=${args.join("+")}
         }
     }
 
-    // ---------------------------------------------------
     // 👮 ADMIN ACTIONS
-    // ---------------------------------------------------
     if (isSenderAdmin) {
         
-        // --- 1. TOGGLE SWITCHES (ON/OFF) ---
         const toggle = async (k, n) => { 
             // If user typed 'on' -> true, 'off' -> false, else -> flip current state
             settings[k] = args[0] === 'on' ? true : (args[0] === 'off' ? false : !settings[k]); 
@@ -562,7 +533,6 @@ https://www.google.com/search?q=${args.join("+")}
         if (cmd === '.autofb') await toggle('autofb', 'Auto FB');
         if (cmd === '.autospotify') await toggle('autospotify', 'Auto Spotify');
 
-        // --- 2. GROUP MANAGEMENT ACTIONS ---
         
         // Helper for Mass Actions
         const doAct = async (act, usrs) => {

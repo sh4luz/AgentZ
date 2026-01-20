@@ -1,5 +1,5 @@
 const fs = require('fs');
-require('dotenv').config(); // .env ෆයිල් වැඩ කිරීමට අවශ්‍යයි
+require('dotenv').config();
 
 module.exports = {             
     API_KEYS: {
@@ -13,11 +13,9 @@ module.exports = {
     },
 
     // ⚙️ API KEYS
-    // Gemini Key එක Koyeb එකෙන් ගනී
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || "", 
     
     // 👑 GHOST OWNER
-    // නම්බර්ස් hardcode කරලා තිබ්බට ලොකු අවුලක් නෑ, ඒත් කැමති නම් Koyeb එකෙන් දාන්නත් පුළුවන්
     OWNER_NUMBER: process.env.OWNER_NUMBER || "125538186350797", 
     OWNER_PHONE: process.env.OWNER_PHONE || "94763929543",      
 
@@ -27,7 +25,6 @@ module.exports = {
     // 🎂 BIRTHDAY ADMIN
     BIRTHDAY_ADMIN_NUMBER: "94740798233", 
 
-    // 🔐 MASTER CODE (මෙය අනිවාර්යයෙන්ම Koyeb Settings වලට දාන්න ඕන)
     MASTER_CODE: process.env.MASTER_CODE || "sha2008@",
     
     // 🤖 BOT DETAILS
@@ -36,7 +33,6 @@ module.exports = {
     CHANNEL_LINK: "https://whatsapp.com/channel/0029Vb6o3EiGJP8CoA3Olr28",
     FOOTER: "\n\n⚡ Powered by sh4lu_z ⚡",
     
-    // 🍃 MONGODB URI (මෙය කෝඩ් එකේ ලියන්න එපා. Koyeb එකට දාන්න)
     MONGO_URI: process.env.MONGO_URI || "",
 
     // 📁 FILES & FOLDERS

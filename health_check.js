@@ -2,21 +2,17 @@ const axios = require('axios');
 const CONFIG = require('./config');
 const Logger = require('./logger');
 
-// සර්වර් වල තත්ත්වය සහ අන්තිමට Alert කරපු වෙලාව
 let serverState = {
     gemini: { isWorking: true, lastAlertTime: 0 },
     darkyasiya: { isWorking: true, lastAlertTime: 0 },
     media: { isWorking: true, lastAlertTime: 0 }
 };
 
-// පැය 24 = මිලි තත්පර වලින්
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 async function checkServers(sock) {
-    // Logger.log("🏥 Running Hourly Health Check..."); // Log එක ඕනනම් uncomment කරන්න
     let downServices = [];
 
-    // --- HELPER FUNCTION ---
     function updateState(service, isNowWorking) {
         const now = Date.now();
         

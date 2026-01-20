@@ -9,9 +9,7 @@
 const axios = require("axios");
 const cheerio = require("cheerio");
 
-// ================================
 // ⚡ Ultra-Light Session Store
-// ================================
 const S = Object.create(null);
 const TTL = 120000;
 
@@ -26,9 +24,7 @@ const getS = (id) => {
 
 const setS = (id, data) => (S[id] = { ...data, t: Date.now() });
 
-// ================================
 // 🌐 Single Axios Instance
-// ================================
 const http = axios.create({
   timeout: 15000,
   maxRedirects: 4,
@@ -38,9 +34,7 @@ const http = axios.create({
   },
 });
 
-// ================================
 // 🔗 Direct Link Resolver
-// ================================
 async function resolve(url) {
   try {
     const r = await http.get(url, { responseType: "stream" });
@@ -51,9 +45,7 @@ async function resolve(url) {
   }
 }
 
-// ================================
 // 🇱🇰 Sinhala Providers (Unified)
-// ================================
 const SINHALA_SITES = [
   { name: "SinhalaSub", search: "https://sinhalasub.lk/?s=" },
   { name: "CineSubz", search: "https://cinesubz.net/?s=" },
@@ -83,9 +75,7 @@ async function searchSinhala(query) {
   return [];
 }
 
-// ================================
 // 📥 Sinhala Download Extract
-// ================================
 async function getSinhalaLinks(post) {
   const { data } = await http.get(post);
   const $ = cheerio.load(data);
@@ -106,9 +96,7 @@ async function getSinhalaLinks(post) {
   return out;
 }
 
-// ================================
 // 🌍 English – YTS
-// ================================
 async function searchYTS(q) {
   const { data } = await http.get(
     `https://yts.mx/api/v2/list_movies.json?query_term=${q}&limit=3`
@@ -132,9 +120,7 @@ async function getYTSLinks(id) {
   })) || [];
 }
 
-// ================================
 // 🚀 MAIN HANDLER
-// ================================
 async function handleMovie(sock, from, text, sender) {
   const m = text.trim();
 

@@ -1,5 +1,5 @@
 const cron = require('node-cron');
-const { MongoClient } = require('mongodb'); // මේක උඩින්ම දාන්න
+const { MongoClient } = require('mongodb');
 const fs = require('fs');
 const path = require('path'); // 🔥 FIX: Added path module
 const CONFIG = require('./config');

@@ -6,12 +6,10 @@ const Auth = mongoose.model('Auth', authSchema);
 
 const useMongoDBAuthState = async (collectionName) => {
     
-    // Data ලියන විදිහ (Buffer -> JSON)
     const writeData = (data, id) => {
         return { _id: id, creds: JSON.parse(JSON.stringify(data, BufferJSON.replacer)) };
     };
 
-    // Data කියවන විදිහ (JSON -> Buffer)
     const readData = async (id) => {
         try {
             const data = await Auth.findById(id);
